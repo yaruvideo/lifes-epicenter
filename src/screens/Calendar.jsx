@@ -37,10 +37,24 @@ export default function Calendar({ me }) {
     if (!draft.title.trim()) return;
     save('event', { ...draft, title: draft.title.trim() }).then((row) => pick(row));
   };
-  const edit = (changes) => { const next = { ...ed, ...changes }; setEd(next); save('event', next, next.id); };
+  // Edits to a Google event go back to Google on the next calendar sync (repeating ones stay Google-only).
+  const fromGoogle = (e) => e.source === 'google';
+  const locked = (e) => fromGoogle(e) && e.repeats;
+  const edit = (changes) => {
+    if (locked(ed)) return;
+    const next = { ...ed, ...changes, ...(fromGoogle(ed) && { googleEdit: 'edit' }) };
+    setEd(next); save('event', next, next.id);
+  };
+  const del = (e) => {
+    if (!confirm('Delete "' + e.title + '"?' + (fromGoogle(e) ? ' It will be deleted from Google Calendar too.' : ''))) return;
+    if (fromGoogle(e)) save('event', { ...e, googleEdit: 'delete' }, e.id); else remove(e.id);
+    setSel(null);
+  };
+  const visible = events.filter((e) => e.googleEdit !== 'delete');
 
   const form = (val, set, onSubmit, submitLabel) => (
     <form style={{ display: 'flex', flexDirection: 'column', gap: 10 }} onSubmit={onSubmit}>
+      <fieldset disabled={locked(val)} style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
       <label className="lbl">Title<input className="field" autoFocus={!!onSubmit} value={val.title} onChange={(e) => set({ title: e.target.value })} /></label>
       <div className="row">
         <label className="lbl" style={{ flex: 1 }}>Date<input type="date" className="field" value={val.date} onChange={(e) => set({ date: e.target.value })} /></label>
@@ -52,6 +66,7 @@ export default function Calendar({ me }) {
         </select>
       </label>
       <label className="lbl">Notes<textarea className="field" value={val.notes || ''} onChange={(e) => set({ notes: e.target.value })} /></label>
+      </fieldset>
       {submitLabel && <button className="btn" type="submit">{submitLabel}</button>}
     </form>
   );
@@ -78,14 +93,14 @@ export default function Calendar({ me }) {
         <span className="row" style={{ gap: 6 }}><span className="dot" style={{ background: PEOPLE[other(me)].color }} />{PEOPLE[other(me)].name}</span>
         <span className="row" style={{ gap: 6 }}><span className="dot" style={{ background: 'var(--hi)' }} />Together</span>
         <span className="row" style={{ gap: 6 }}><span className="dot" style={{ border: '2px dashed var(--muted)' }} />Task due</span>
-        <span>Google Calendar events are copied in each morning by Claude (edit those in Google Calendar).</span>
+        <span>Syncs with Google Calendar every 10 minutes. Your events and to-dos with a due date also show in Google on the "Life's Epicenter" calendar.</span>
       </div>
       <div className="row" style={{ alignItems: 'flex-start', gap: 16 }}>
         <div style={{ flex: '999 1 600px', minWidth: 0, overflowX: 'auto' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(108px, 1fr))', gap: 8, minWidth: 780 }}>
             {days.map((d) => {
               const ds = iso(d);
-              const evs = events.filter((e) => e.date === ds && show(e.who)).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+              const evs = visible.filter((e) => e.date === ds && show(e.who)).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
               const due = tasks.filter((t) => !t.done && t.due === ds && show(t.owner));
               return (
                 <section key={ds} aria-label={d.toDateString()} style={{ minHeight: 440, padding: 8, borderRadius: 'calc(var(--r) + 4px)', display: 'flex', flexDirection: 'column', gap: 6, background: ds === today ? 'color-mix(in srgb, var(--accent) 12%, var(--panel))' : 'var(--panel)', border: '1px solid ' + (ds === today ? 'var(--accent)' : 'var(--border)') }}>
@@ -113,9 +128,9 @@ export default function Calendar({ me }) {
           {draft && <><h2>New event</h2>{form(draft, (c) => setDraft({ ...draft, ...c }), saveDraft, 'Save event')}</>}
           {!draft && selected && (
             <>
-              <div className="sub">{ownerLabel(selected.who, me)}{selected.source === 'google' ? ' · from Google Calendar (' + (selected.calendar || 'Google') + '). Changes here stay in the app only.' : ''}</div>
+              <div className="sub">{ownerLabel(selected.who, me)}{fromGoogle(selected) ? ' · from Google Calendar (' + (selected.calendar || 'Google') + '). ' + (selected.repeats ? 'This one repeats, so change it in Google Calendar.' : 'Changes here go back to Google within 10 minutes.') : ''}</div>
               {form(selected, edit)}
-              <button type="button" className="btn ghost small" onClick={() => { if (confirm('Delete "' + selected.title + '"?')) { remove(selected.id); setSel(null); } }}>Delete event</button>
+              {!locked(selected) && <button type="button" className="btn ghost small" onClick={() => del(selected)}>Delete event</button>}
             </>
           )}
           {!draft && !selected && <div className="sub">Pick an event to see or edit it, or click a day's date to add one. Tasks with a due date show up as dashed boxes.</div>}

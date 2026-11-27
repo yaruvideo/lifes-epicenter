@@ -20,7 +20,7 @@ export default function Shared({ me }) {
   const addItem = (e) => { e.preventDefault(); if (item.trim()) { save('grocery', { name: item.trim(), done: false, by: me, at: Date.now() }); setItem(''); } };
   const today = todayStr();
   const weekEnd = (() => { const d = new Date(); d.setDate(d.getDate() + 7); return d.toISOString().slice(0, 10); })();
-  const together = events.filter((e) => e.who === 'both' && e.date >= today && e.date <= weekEnd).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+  const together = events.filter((e) => e.who === 'both' && e.googleEdit !== 'delete' && e.date >= today && e.date <= weekEnd).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
   const sharedTasks = tasks.filter((t) => t.owner === 'both' && !t.done);
   const avatar = (p) => <span aria-hidden="true" style={{ flex: 'none', width: 34, height: 34, borderRadius: '50%', display: 'grid', placeItems: 'center', fontWeight: 700, background: PEOPLE[p].color, color: 'var(--on-accent)' }}>{PEOPLE[p].name[0]}</span>;
 

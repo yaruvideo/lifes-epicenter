@@ -94,7 +94,7 @@ export default function Today({ me }) {
           <div className="row between"><h2 id="up-h">Up next</h2><a href="#/calendar" className="sub">Calendar →</a></div>
           {(() => {
             const day = todayStr();
-            const list = events.filter((e) => e.date === day && (who === 'both' || e.who === who || e.who === 'both')).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+            const list = events.filter((e) => e.date === day && e.googleEdit !== 'delete' && (who === 'both' || e.who === who || e.who === 'both')).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
             return list.length ? list.map((e) => (
               <div key={e.id} className="task"><span className="sub" style={{ flex: '0 0 64px', fontSize: 13 }}>{e.time || 'All day'}</span><b style={{ flex: 1 }}>{e.title}</b>{e.source === 'google' && <span className="chip" style={{ background: 'var(--inner)', color: 'var(--muted)', border: '1px solid var(--border)' }}>{e.calendar || 'Google'}</span>}</div>
             )) : <div className="empty">Nothing on the calendar today.</div>;
