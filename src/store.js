@@ -44,3 +44,6 @@ export const todayStr = () => {
   const d = new Date();
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 };
+
+// "08:00" or "08:00–16:30" when an event has an (optional) end time.
+export const timeRange = (e) => (e.time ? (e.endTime ? e.time + '–' + e.endTime : e.time) : (e.endTime ? 'until ' + e.endTime : ''));

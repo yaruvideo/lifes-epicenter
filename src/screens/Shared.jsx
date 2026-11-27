@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { remove, save, patch } from '../db.js';
-import { useItems, other, todayStr } from '../store.js';
+import { useItems, other, todayStr, timeRange } from '../store.js';
 import { PEOPLE } from '../config.js';
 import TaskRow from './TaskRow.jsx';
 import QuickAdd from './QuickAdd.jsx';
@@ -67,7 +67,7 @@ export default function Shared({ me }) {
         <section className="card" aria-labelledby="week-h">
           <div className="row between"><h2 id="week-h">This week together</h2><a href="#/calendar" className="sub">Calendar →</a></div>
           {together.length ? together.map((e) => (
-            <div key={e.id} className="task"><span className="sub" style={{ flex: '0 0 92px', fontSize: 13 }}>{new Date(e.date + 'T12:00').toLocaleDateString([], { weekday: 'short', day: 'numeric' })}{e.time ? ' · ' + e.time : ''}</span><b style={{ flex: 1 }}>{e.title}</b></div>
+            <div key={e.id} className="task"><span className="sub" style={{ flex: '0 0 130px', fontSize: 13 }}>{new Date(e.date + 'T12:00').toLocaleDateString([], { weekday: 'short', day: 'numeric' })}{timeRange(e) ? ' · ' + timeRange(e) : ''}</span><b style={{ flex: 1 }}>{e.title}</b></div>
           )) : <div className="empty">Nothing planned together this week.</div>}
         </section>
         <section className="card" aria-labelledby="st-h">

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { remove, save } from '../db.js';
-import { useItems, other, ownerLabel, todayStr } from '../store.js';
+import { useItems, other, ownerLabel, todayStr, timeRange } from '../store.js';
 import { PEOPLE } from '../config.js';
 import useTaskActions from './useTaskActions.jsx';
 
@@ -31,7 +31,7 @@ export default function Calendar({ me }) {
   const selected = sel && ed && ed.id === sel ? ed : null;
   const pick = (e) => { setDraft(null); setSel(e.id); setEd(e); };
 
-  const openNew = (date) => { setSel(null); setDraft({ title: '', date, time: '', who: me, notes: '' }); };
+  const openNew = (date) => { setSel(null); setDraft({ title: '', date, time: '', endTime: '', who: me, notes: '' }); };
   const saveDraft = (e) => {
     e.preventDefault();
     if (!draft.title.trim()) return;
@@ -44,8 +44,13 @@ export default function Calendar({ me }) {
       <label className="lbl">Title<input className="field" autoFocus={!!onSubmit} value={val.title} onChange={(e) => set({ title: e.target.value })} /></label>
       <div className="row">
         <label className="lbl" style={{ flex: 1 }}>Date<input type="date" className="field" value={val.date} onChange={(e) => set({ date: e.target.value })} /></label>
-        <label className="lbl" style={{ flex: 1 }}>Time<input type="time" className="field" value={val.time || ''} onChange={(e) => set({ time: e.target.value })} /></label>
       </div>
+      <div className="row" style={{ alignItems: 'flex-end' }}>
+        <label className="lbl" style={{ flex: 1 }}>Start time<input type="time" className="field" value={val.time || ''} onChange={(e) => set({ time: e.target.value })} /></label>
+        <label className="lbl" style={{ flex: 1 }}>End <span className="sub">(optional)</span><input type="time" className="field" value={val.endTime || ''} onChange={(e) => set({ endTime: e.target.value })} /></label>
+        {val.endTime && <button type="button" className="btn ghost small" aria-label="Remove end time" title="Remove end time" onClick={() => set({ endTime: '' })}>✕</button>}
+      </div>
+      {val.time && val.endTime && val.endTime <= val.time && <div className="sub" style={{ fontSize: 12 }}>The end time is before the start time.</div>}
       <label className="lbl">Who
         <select className="field" value={val.who} onChange={(e) => set({ who: e.target.value })}>
           <option value={me}>Me</option><option value={other(me)}>{PEOPLE[other(me)].name}</option><option value="both">Together</option>
@@ -95,7 +100,7 @@ export default function Calendar({ me }) {
                   </button>
                   {evs.map((e) => (
                     <button key={e.id} type="button" onClick={() => pick(e)} style={{ textAlign: 'left', padding: 8, borderRadius: 'var(--r)', border: 0, cursor: 'pointer', fontSize: 13, background: colorOf(e.who), color: 'var(--on-accent)', outline: sel === e.id ? '3px solid var(--text)' : 'none', outlineOffset: 2 }}>
-                      {e.time && <span style={{ display: 'block', fontSize: 12, opacity: 0.85 }}>{e.time}</span>}
+                      {timeRange(e) && <span style={{ display: 'block', fontSize: 12, opacity: 0.85 }}>{timeRange(e)}</span>}
                       <b>{e.title}</b>
                     </button>
                   ))}

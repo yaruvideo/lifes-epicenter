@@ -5,7 +5,7 @@ import { PEOPLE } from '../config.js';
 import TaskRow from './TaskRow.jsx';
 import QuickAdd from './QuickAdd.jsx';
 import useTaskActions from './useTaskActions.jsx';
-import { todayStr } from '../store.js';
+import { todayStr, timeRange } from '../store.js';
 import { goalsFor, logMed, medLogId, totals } from '../health.js';
 import { save } from '../db.js';
 import { promptFor } from '../prompts.js';
@@ -96,7 +96,7 @@ export default function Today({ me }) {
             const day = todayStr();
             const list = events.filter((e) => e.date === day && (who === 'both' || e.who === who || e.who === 'both')).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
             return list.length ? list.map((e) => (
-              <div key={e.id} className="task"><span className="sub" style={{ flex: '0 0 64px', fontSize: 13 }}>{e.time || 'All day'}</span><b style={{ flex: 1 }}>{e.title}</b>{e.source === 'google' && <span className="chip" style={{ background: 'var(--inner)', color: 'var(--muted)', border: '1px solid var(--border)' }}>{e.calendar || 'Google'}</span>}</div>
+              <div key={e.id} className="task"><span className="sub" style={{ flex: '0 0 92px', fontSize: 13 }}>{timeRange(e) || 'All day'}</span><b style={{ flex: 1 }}>{e.title}</b>{e.source === 'google' && <span className="chip" style={{ background: 'var(--inner)', color: 'var(--muted)', border: '1px solid var(--border)' }}>{e.calendar || 'Google'}</span>}</div>
             )) : <div className="empty">Nothing on the calendar today.</div>;
           })()}
         </section>
