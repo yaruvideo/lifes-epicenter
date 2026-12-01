@@ -18,8 +18,6 @@ export const WIDGETS = [
   ['media', 'Currently into'],
   ['upcoming', 'Coming up']
 ];
-// Cards the Today page already shows in full, so the hub skips them there.
-const ON_TODAY = new Set(['week', 'schedule', 'macros', 'meds']);
 
 const pad = (n) => String(n).padStart(2, '0');
 const dayStr = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -54,14 +52,14 @@ function Week({ me }) {
   return (
     <Card title="This week's tasks" link="#/tasks" linkLabel="Tasks">
       <div className="sub" style={{ fontSize: 13 }}>{open.length} to do · {list.length - open.length} done today</div>
-      {list.slice(0, 8).map((t) => (
+      {list.slice(0, 12).map((t) => (
         <div key={t.id} className={'hubrow' + (t.done ? ' isdone' : '')}>
           <button type="button" className={'check small' + (t.done ? ' done' : '')} aria-label={(t.done ? 'Mark not done: ' : 'Complete: ') + t.title} onClick={() => onCheck(t)}>{t.done ? '✓' : ''}</button>
           <button type="button" className="linkish hubtitle" onClick={() => onOpen(t)}>{t.title}</button>
           <span className={'hubwhen' + (when(t) === 'Overdue' ? ' late' : when(t) === 'Today' ? ' now' : '')}>{when(t)}</span>
         </div>
       ))}
-      {list.length > 8 && <a href="#/today" className="sub" style={{ fontSize: 13 }}>+ {list.length - 8} more on Today</a>}
+      {list.length > 12 && <a href="#/tasks" className="sub" style={{ fontSize: 13 }}>+ {list.length - 12} more in Tasks</a>}
       {!list.length && <div className="empty">Nothing due this week.</div>}
       {overlays}
     </Card>
@@ -186,7 +184,7 @@ function Upcoming({ me }) {
 
 const RENDER = { week: Week, schedule: Schedule, macros: Macros, meds: Meds, media: Media, upcoming: Upcoming };
 
-export default function Hub({ me, page }) {
+export default function Hub({ me }) {
   const prefs = useItems('prefs').find((p) => p.id === 'prefs-' + me) || {};
   const [editing, setEditing] = useState(false);
   const order = hubOrder(prefs);
@@ -194,7 +192,7 @@ export default function Hub({ me, page }) {
   if (prefs.hubOpen === false) {
     return <aside className="hub closed" aria-label="Hub"><button type="button" className="hubopen" onClick={() => setPrefs({ hubOpen: true })} aria-label="Show the hub">‹ Hub</button></aside>;
   }
-  const shown = order.filter((w) => !w.hidden && !(page === 'today' && ON_TODAY.has(w.id)));
+  const shown = order.filter((w) => !w.hidden);
   return (
     <aside className="hub" aria-label="Hub">
       <div className="row between" style={{ flexWrap: 'nowrap' }}>
@@ -208,7 +206,6 @@ export default function Hub({ me, page }) {
         <OrderEditor title="Hub cards" hint="Drag to reorder. Untick to hide a card." items={order} hide
           onChange={(next) => setPrefs({ hub: next.map(({ id, hidden }) => ({ id, hidden: !!hidden })) })} onDone={() => setEditing(false)} />
       )}
-      {page === 'today' && <div className="sub" style={{ fontSize: 12 }}>Tasks, schedule, meds and macros are already on this page, so the hub skips them here.</div>}
       {shown.map((w) => { const C = RENDER[w.id]; return <C key={w.id} me={me} />; })}
       {!shown.length && <div className="empty">All hub cards are hidden. Press Customize to bring some back.</div>}
     </aside>

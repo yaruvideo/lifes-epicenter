@@ -21,6 +21,9 @@ export default function Today({ me }) {
   const events = useItems('event');
   const [who, setWho] = useState('both');
   const journal = useItems('journal');
+  // On wide windows the Hub on the right already shows this week's tasks, so this card hides there (CSS .hubdup)
+  // unless the Hub is folded away. Narrow windows and phones have no Hub, so they keep the card.
+  const hubOpen = (useItems('prefs').find((p) => p.id === 'prefs-' + me) || {}).hubOpen !== false;
   const [skip, setSkip] = useState(0);
   const [answer, setAnswer] = useState('');
   const { onCheck, onOpen, overlays } = useTaskActions(me);
@@ -87,7 +90,7 @@ export default function Today({ me }) {
         );
       })()}
       <div className="grid">
-        <section className="card" aria-labelledby="today-h">
+        <section className={'card' + (hubOpen ? ' hubdup' : '')} aria-labelledby="today-h">
           <div className="row between"><h2 id="today-h">This week's tasks</h2><a href="#/tasks" className="sub">All tasks →</a></div>
           {show.length ? show.map((t, i) => {
             const g = groupOf(t);

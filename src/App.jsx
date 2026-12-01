@@ -89,7 +89,7 @@ export default function App() {
         </div>
       </nav>
       <main>{PREVIEW && <div className="previewbar" role="note"><b>Preview copy.</b> It shows your real data, but changes you make here stay here and won't reach your real app.</div>}{screen}</main>
-      <Hub me={me} page={page} />
+      <Hub me={me} />
       <nav className="mobilebar" aria-label="Main">
         {[['today', 'Today'], ['tasks', 'Tasks'], ['health', 'Health'], ['journal', 'Journal'], ['settings', 'More']].map(([id, label]) => (
           <a key={id} href={'#/' + id} className={page === id ? 'on' : ''}>{label}</a>

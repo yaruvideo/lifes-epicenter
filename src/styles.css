@@ -127,6 +127,7 @@ textarea.field { padding: 10px 12px; min-height: 80px; resize: vertical; line-he
 @media (min-width: 1480px) {
   .hub { display: flex; flex-direction: column; gap: 14px; flex: 1 1 340px; max-width: 440px; min-width: 320px; padding: 32px 24px 32px 0; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
   .hub.closed { flex: 0 0 auto; min-width: 0; padding: 32px 16px 0 0; }
+  .hubdup { display: none; }
 }
 .hubopen { background: var(--panel); border: 1px solid var(--border); color: var(--muted); border-radius: var(--r); padding: 10px 12px; cursor: pointer; min-height: 44px; }
 .hubcard { background: var(--panel); border: 1px solid var(--border); border-radius: calc(var(--r) + 6px); padding: 14px; display: flex; flex-direction: column; gap: 8px; }
