@@ -46,7 +46,7 @@ Kind `task`. Fields: `title`, `owner`, `list` (`inbox`, `health`, `client`, `vid
 
 ## Other kinds (read freely, write only when asked)
 
-`journal` (`type`, `text`, `by`, `at`), `media` (games/books/shows: `title`, `type`, `status`, `platform`...), `medianote` (session notes on a media item), `event` (calendar), `claudenote` (Claude's note on Today), `video`, `client`, `cproject`, `hours`, `invoice`, health kinds (`med`, `medlog`, `meal`, `water`, `exercise`, `weight`, `goals`, `recipe`). Inspect a few rows with `le_list` before writing a kind not described above, and copy their field shape.
+`journal` (`type`, `text`, `by`, `at`), `media` (games/books/shows: `title`, `type`, `status`, `platform`...), `medianote` (session notes on a media item), `event` (calendar), `claudenote` (Claude's note, shown at the top of Journal; optional `prompt` sets the morning question), `video`, `client`, `cproject`, `hours`, `invoice`, health kinds (`med`, `medlog`, `meal`, `water`, `exercise`, `weight`, `goals`, `recipe`). Inspect a few rows with `le_list` before writing a kind not described above, and copy their field shape.
 
 ## Etiquette
 

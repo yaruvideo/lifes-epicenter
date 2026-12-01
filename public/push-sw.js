@@ -4,7 +4,7 @@ self.addEventListener('push', (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch { d = { title: event.data && event.data.text() }; }
   event.waitUntil(self.registration.showNotification(d.title || "Life's Epicenter", {
-    body: d.body || '', tag: d.tag, icon: 'icon-192.png', badge: 'icon-192.png', data: { url: d.url || './#/today' }
+    body: d.body || '', tag: d.tag, icon: 'icon-192.png', badge: 'icon-192.png', data: { url: d.url || './#/journal' }
   }));
 });
 self.addEventListener('notificationclick', (event) => {

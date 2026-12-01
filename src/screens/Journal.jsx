@@ -1,11 +1,34 @@
 import { useState } from 'react';
 import { save, remove } from '../db.js';
-import { useItems, ownerLabel } from '../store.js';
+import { useItems, ownerLabel, todayStr } from '../store.js';
 import { listName, useLists } from '../tasks.js';
+import { PEOPLE } from '../config.js';
+import { promptFor } from '../prompts.js';
 
-// The day as a timeline: finished tasks (with their outcome notes) and quick thoughts.
+// The app's start page. At the top: today's notes from Claude and the morning prompt (which goes away once
+// answered, until tomorrow). Below: the day as a timeline of finished tasks (with their outcome notes) and thoughts.
 export default function Journal({ me }) {
   const entries = useItems('journal');
+  const claudeNotes = useItems('claudenote');
+  const [skip, setSkip] = useState(0);
+  const [answer, setAnswer] = useState('');
+  const start = new Date().setHours(0, 0, 0, 0);
+  const hour = new Date().getHours();
+  const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  // Claude's notes: everything written for you today, or the latest one if there's nothing new yet.
+  const mine = claudeNotes.filter((n) => (!n.for || n.for === me) && n.text).sort((a, b) => b.at - a.at);
+  const notes = mine.filter((n) => n.at >= start).length ? mine.filter((n) => n.at >= start) : mine.slice(0, 1);
+  // Morning prompt: Claude's morning note can set the question (field "prompt"); otherwise one from the list.
+  const day = todayStr();
+  const answered = entries.some((x) => x.type === 'prompt' && x.by === me && x.day === day);
+  const fromClaude = claudeNotes.find((n) => n.prompt && (!n.for || n.for === me) && n.at >= start);
+  const q = skip === 0 && fromClaude ? fromClaude.prompt : promptFor(day, skip);
+  const submit = (e) => {
+    e.preventDefault();
+    if (!answer.trim()) return;
+    save('journal', { type: 'prompt', prompt: q, text: answer.trim(), day, by: me, at: Date.now() });
+    setAnswer('');
+  };
   const lists = useLists();
   const [text, setText] = useState('');
   const [kind, setKind] = useState('all');
@@ -24,7 +47,25 @@ export default function Journal({ me }) {
   }
   return (
     <>
-      <header><div className="sub">Your thoughts through the day</div><h1>Journal</h1></header>
+      <header>
+        <div className="sub">{new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</div>
+        <h1>{hello}, {PEOPLE[me].name}</h1>
+      </header>
+      {notes.map((n) => (
+        <section key={n.id} className="card" aria-label="Note from Claude" style={{ borderColor: 'var(--accent)' }}>
+          <div className="row between"><h2>{n.title || (new Date(n.at).getHours() < 12 ? 'Morning note from Claude' : 'Note from Claude')}</h2><span className="sub" style={{ fontSize: 12 }}>{new Date(n.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</span></div>
+          <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>{n.text}</div>
+        </section>
+      ))}
+      {!answered && (
+        <form className="card" aria-labelledby="prompt-h" onSubmit={submit}>
+          <div className="row between"><h2 id="prompt-h">Morning journal</h2><button type="button" className="btn ghost small" onClick={() => setSkip(skip + 1)}>Another question</button></div>
+          <div style={{ fontSize: 18, fontWeight: 600 }}>{q}</div>
+          <textarea className="field" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Write as much or as little as you like" aria-label={q} />
+          <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn" type="submit">Save to Journal</button></div>
+        </form>
+      )}
+      <h2 style={{ marginTop: 4 }}>Journal</h2>
       <form className="card" onSubmit={add}>
         <textarea className="field" value={text} onChange={(e) => setText(e.target.value)} placeholder="What's on your mind?" aria-label="New journal entry" />
         <div className="row between">

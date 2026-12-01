@@ -4,7 +4,6 @@ import { useItems, useMe } from './store.js';
 import { onStatus, start } from './sync.js';
 import { PEOPLE, PREVIEW } from './config.js';
 import { ProjectsProvider } from './projectlinks.js';
-import Today from './screens/Today.jsx';
 import Tasks from './screens/Tasks.jsx';
 import Journal from './screens/Journal.jsx';
 import Appearance from './screens/Appearance.jsx';
@@ -24,14 +23,15 @@ import { device } from './db.js';
 import { refreshApp } from './refresh.js';
 
 const MAIN = [
-  ['today', 'Today'], ['journal', 'Journal'], ['tasks', 'Tasks'],
+  ['journal', 'Journal'], ['tasks', 'Tasks'],
   ['calendar', 'Calendar'], ['health', 'Health & macros'], ['recipes', 'Recipes'], ['shared', 'Shared with Hannah']
 ];
 const LIBRARY = [['games', 'Games'], ['books', 'Books & manga'], ['shows', 'Shows & movies']];
 const SECTIONS = [['gamedev', 'Game Dev', '#FF9F45'], ['video', 'Video Projects', '#F2545B'], ['client', 'Client Work', '#7FA8F5']];
-const NAMES = Object.fromEntries([...MAIN, ...LIBRARY, ...SECTIONS, ['appearance', 'Appearance'], ['settings', 'Settings']].map(([id, n]) => [id, n]));
+const NAMES = Object.fromEntries([...MAIN, ...LIBRARY, ...SECTIONS, ['hub', 'Hub'], ['appearance', 'Appearance'], ['settings', 'Settings']].map(([id, n]) => [id, n]));
 
-const route = () => (location.hash.replace(/^#\/?/, '') || 'today');
+// Today was retired on 2026-12-01: the Hub covers it, and Journal is the start page. Old #/today links land on Journal.
+const route = () => { const r = location.hash.replace(/^#\/?/, ''); return !r || r === 'today' ? 'journal' : r; };
 
 export default function App() {
   const [page, setPage] = useState(route);
@@ -56,7 +56,7 @@ export default function App() {
   );
 
   let screen;
-  if (page === 'today') screen = <Today me={me} />;
+  if (page === 'hub') screen = <Hub me={me} asPage />;
   else if (page === 'tasks') screen = <Tasks me={me} />;
   else if (page === 'journal') screen = <Journal me={me} />;
   else if (page === 'health') screen = <Health me={me} />;
@@ -78,7 +78,7 @@ export default function App() {
     <div className="shell">
       <nav className="side" aria-label="Main">
         <div className="brand"><div className="logo">E</div>Life's Epicenter</div>
-        <div className="navgroup">{MAIN.map(([id, label]) => link(id, id === 'shared' ? 'Shared with ' + PEOPLE[me === 'yaru' ? 'hannah' : 'yaru'].name : label))}</div>
+        <div className="navgroup">{MAIN.map(([id, label]) => link(id, id === 'shared' ? 'Shared with ' + PEOPLE[me === 'yaru' ? 'hannah' : 'yaru'].name : label))}<span className="navhub">{link('hub', 'Hub')}</span></div>
         <div className="navgroup"><div className="navlabel">Library</div>{LIBRARY.map(([id, label]) => link(id, label))}</div>
         <div className="navgroup"><div className="navlabel">Sections</div>{SECTIONS.map(([id, label, c]) => link(id, label, <span className="dot" style={{ background: c }} />))}</div>
         <div className="navgroup bottom">
@@ -89,9 +89,9 @@ export default function App() {
         </div>
       </nav>
       <main>{PREVIEW && <div className="previewbar" role="note"><b>Preview copy.</b> It shows your real data, but changes you make here stay here and won't reach your real app.</div>}{screen}</main>
-      <Hub me={me} />
+      {page !== 'hub' && <Hub me={me} />}
       <nav className="mobilebar" aria-label="Main">
-        {[['today', 'Today'], ['tasks', 'Tasks'], ['health', 'Health'], ['journal', 'Journal'], ['settings', 'More']].map(([id, label]) => (
+        {[['journal', 'Journal'], ['hub', 'Hub'], ['tasks', 'Tasks'], ['health', 'Health'], ['settings', 'More']].map(([id, label]) => (
           <a key={id} href={'#/' + id} className={page === id ? 'on' : ''}>{label}</a>
         ))}
       </nav>

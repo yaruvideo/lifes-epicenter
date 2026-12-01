@@ -184,22 +184,22 @@ function Upcoming({ me }) {
 
 const RENDER = { week: Week, schedule: Schedule, macros: Macros, meds: Meds, media: Media, upcoming: Upcoming };
 
-export default function Hub({ me }) {
+export default function Hub({ me, asPage = false }) {
   const prefs = useItems('prefs').find((p) => p.id === 'prefs-' + me) || {};
   const [editing, setEditing] = useState(false);
   const order = hubOrder(prefs);
   const setPrefs = (changes) => save('prefs', { ...prefs, ...changes }, 'prefs-' + me);
-  if (prefs.hubOpen === false) {
+  if (prefs.hubOpen === false && !asPage) {
     return <aside className="hub closed" aria-label="Hub"><button type="button" className="hubopen" onClick={() => setPrefs({ hubOpen: true })} aria-label="Show the hub">‹ Hub</button></aside>;
   }
   const shown = order.filter((w) => !w.hidden);
   return (
-    <aside className="hub" aria-label="Hub">
+    <aside className={asPage ? 'hubpage' : 'hub'} aria-label="Hub">
       <div className="row between" style={{ flexWrap: 'nowrap' }}>
-        <h2 style={{ fontSize: 16 }}>Hub</h2>
+        {asPage ? <h1>Hub</h1> : <h2 style={{ fontSize: 16 }}>Hub</h2>}
         <div className="row" style={{ gap: 6 }}>
           <button type="button" className="btn ghost tiny" onClick={() => setEditing(!editing)} aria-expanded={editing}>Customize</button>
-          <button type="button" className="btn ghost tiny" onClick={() => setPrefs({ hubOpen: false })} aria-label="Hide the hub">›</button>
+          {!asPage && <button type="button" className="btn ghost tiny" onClick={() => setPrefs({ hubOpen: false })} aria-label="Hide the hub">›</button>}
         </div>
       </div>
       {editing && (

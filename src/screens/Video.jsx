@@ -47,7 +47,7 @@ function Details({ v, me }) {
             <input className="field" style={{ flex: 1 }} value={newItem} onChange={(e) => setNewItem(e.target.value)} placeholder="Add a checklist item" aria-label="New checklist item" />
             <button className="btn small" type="submit">Add</button>
           </form>
-          <div className="sub" style={{ fontSize: 12 }}>Each stage has its own checklist. Give a step a due date and it also shows on Today and in Tasks.</div>
+          <div className="sub" style={{ fontSize: 12 }}>Each stage has its own checklist. Give a step a due date and it also shows in Tasks and the Hub.</div>
         </div>
         <div style={{ flex: '1 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <h3 className="display" style={{ margin: 0, fontSize: 17 }}>Script &amp; notes</h3>
@@ -60,7 +60,7 @@ function Details({ v, me }) {
           </div>
         </div>
       </div>
-      <SectionInbox key={'vt-' + v.id} me={me} listId="video" title="To-dos for this video" match={(t) => t.project === v.id && !t.stepRef} extra={{ project: v.id }} hideProject empty="Nothing yet. To-dos you add here, or link to this video from any task's Project box, show here and on Today when they're due." />
+      <SectionInbox key={'vt-' + v.id} me={me} listId="video" title="To-dos for this video" match={(t) => t.project === v.id && !t.stepRef} extra={{ project: v.id }} hideProject empty="Nothing yet. To-dos you add here, or link to this video from any task's Project box, show here, and in Tasks and the Hub when they're due." />
       {editSteps && <StepsEditor v={v} set={set} />}
       <div className="row">
         <button type="button" className="btn ghost small" aria-expanded={editSteps} onClick={() => setEditSteps(!editSteps)}>{editSteps ? 'Done editing steps' : '✎ Edit steps'}</button>

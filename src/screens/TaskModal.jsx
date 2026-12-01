@@ -116,7 +116,7 @@ export default function TaskModal({ task, me, onClose, onCheck }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, justifyContent: 'center' }}>
             <label className="lbl" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <input type="checkbox" checked={!!t.myDay} onChange={(e) => set({ myDay: e.target.checked })} style={{ width: 20, height: 20, accentColor: 'var(--accent)' }} />
-              Show on Today
+              Add to My Day
             </label>
             <label className="lbl" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <input type="checkbox" checked={!!t.thisWeek && t.thisWeek >= todayStr()} onChange={(e) => set({ thisWeek: e.target.checked ? weekEnd() : null })} style={{ width: 20, height: 20, accentColor: 'var(--accent)' }} />
