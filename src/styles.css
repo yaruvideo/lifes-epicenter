@@ -121,3 +121,31 @@ textarea.field { padding: 10px 12px; min-height: 80px; resize: vertical; line-he
 .projchip { background: var(--inner); color: var(--muted); border: 1px solid var(--border); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stepdate { background: transparent; border: 1px solid transparent; border-radius: var(--r); color: var(--muted); font: inherit; font-size: 12px; padding: 4px 6px; min-height: 32px; max-width: 132px; }
 .stepdate:hover, .stepdate:focus { border-color: var(--border); }
+
+/* Hub: the column of "keep an eye on it" cards to the right of every page, only on wide windows. */
+.hub { display: none; }
+@media (min-width: 1480px) {
+  .hub { display: flex; flex-direction: column; gap: 14px; flex: 1 1 340px; max-width: 440px; min-width: 320px; padding: 32px 24px 32px 0; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .hub.closed { flex: 0 0 auto; min-width: 0; padding: 32px 16px 0 0; }
+}
+.hubopen { background: var(--panel); border: 1px solid var(--border); color: var(--muted); border-radius: var(--r); padding: 10px 12px; cursor: pointer; min-height: 44px; }
+.hubcard { background: var(--panel); border: 1px solid var(--border); border-radius: calc(var(--r) + 6px); padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.hubcard h3 { font-size: 15px; margin: 0; }
+.hubcard a.sub { font-size: 13px; }
+.hubrow { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--r); background: var(--inner); min-height: 40px; font-size: 14px; }
+.hubrow.isdone .hubtitle { color: var(--muted); text-decoration: line-through; }
+.hubrow.live { box-shadow: inset 0 0 0 1px var(--accent); }
+.hubtitle { flex: 1; min-width: 0; line-height: 1.3; text-align: left; overflow-wrap: anywhere; }
+.hubtime { flex: 0 0 96px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1.3; }
+.hubwhen { font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.hubwhen.late { color: #FF8A8A; }
+.hubwhen.now { color: var(--accent); }
+.hubhead { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.hubthumb { flex: none; width: 34px; height: 34px; border-radius: 8px; object-fit: cover; background: var(--panel); display: grid; place-items: center; font-weight: 700; color: var(--muted); }
+.hubbar { display: grid; grid-template-columns: 52px 1fr 70px; align-items: center; gap: 8px; font-size: 12px; }
+.hubbar .sub { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.hubbar .track { height: 8px; border-radius: 99px; background: var(--inner); overflow: hidden; }
+.hubbar .track > div { height: 100%; border-radius: 99px; }
+.check.small { width: 20px; height: 20px; border-radius: 6px; font-size: 12px; }
+.btn.tiny { min-height: 32px; padding: 0 10px; font-size: 13px; }
+.hub .card { padding: 14px; }
