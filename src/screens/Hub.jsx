@@ -38,28 +38,56 @@ function Card({ title, link, linkLabel, children }) {
   );
 }
 
-function Week({ me }) {
+function Week({ me, prefs, setPrefs }) {
   const tasks = useItems('task');
   const { onCheck, onOpen, overlays } = useTaskActions(me);
   const day0 = todayStr();
   const start = new Date().setHours(0, 0, 0, 0);
+  const dueOf = (t) => t.due || (t.myDay ? day0 : '');
+  // Every task for this week (same rule as the Tasks "This Week" list), finished-today ones stay ticked until tomorrow.
   const list = tasks
     .filter((t) => isThisWeek(t) && !isWaiting(t) && (t.done ? t.doneAt > start : !isBlocked(t, tasks)))
     .filter((t) => t.owner === me || t.owner === 'both')
-    .sort((a, b) => (a.due || (a.myDay ? day0 : '9')).localeCompare(b.due || (b.myDay ? day0 : '9')) || a.done - b.done);
+    .sort((a, b) => (dueOf(a) || '9').localeCompare(dueOf(b) || '9') || a.done - b.done || (a.title || '').localeCompare(b.title || ''));
   const open = list.filter((t) => !t.done);
-  const when = (t) => { const d = t.due || (t.myDay ? day0 : ''); return !d ? 'This week' : d < day0 ? 'Overdue' : d === day0 ? 'Today' : shortDay(d).split(',')[0]; };
+  // One collapsible heading per day: Overdue, Today, each later day to Sunday, then "Sometime this week" (no date).
+  const keyOf = (t) => { const d = dueOf(t); return !d ? 'later' : d < day0 ? 'overdue' : d; };
+  const groups = [];
+  for (const t of list) {
+    const k = keyOf(t);
+    if (!groups.length || groups[groups.length - 1].key !== k) groups.push({ key: k, items: [] });
+    groups[groups.length - 1].items.push(t);
+  }
+  const label = (k) => k === 'later' ? 'Sometime this week' : k === 'overdue' ? 'Overdue' : k === day0 ? 'Today · ' + shortDay(k) : shortDay(k);
+  // Folded headings are saved per person (prefs.hubFolded); old dates drop off as the week moves on.
+  const folded = new Set(prefs.hubFolded || []);
+  const toggle = (k) => {
+    const next = new Set([...folded].filter((x) => x === 'overdue' || x === 'later' || x >= day0));
+    if (next.has(k)) next.delete(k); else next.add(k);
+    setPrefs({ hubFolded: [...next] });
+  };
   return (
     <Card title="This week's tasks" link="#/tasks" linkLabel="Tasks">
       <div className="sub" style={{ fontSize: 13 }}>{open.length} to do · {list.length - open.length} done today</div>
-      {list.slice(0, 12).map((t) => (
-        <div key={t.id} className={'hubrow' + (t.done ? ' isdone' : '')}>
-          <button type="button" className={'check small' + (t.done ? ' done' : '')} aria-label={(t.done ? 'Mark not done: ' : 'Complete: ') + t.title} onClick={() => onCheck(t)}>{t.done ? '✓' : ''}</button>
-          <button type="button" className="linkish hubtitle" onClick={() => onOpen(t)}>{t.title}</button>
-          <span className={'hubwhen' + (when(t) === 'Overdue' ? ' late' : when(t) === 'Today' ? ' now' : '')}>{when(t)}</span>
-        </div>
-      ))}
-      {list.length > 12 && <a href="#/tasks" className="sub" style={{ fontSize: 13 }}>+ {list.length - 12} more in Tasks</a>}
+      {groups.map((g) => {
+        const isOpen = !folded.has(g.key);
+        const left = g.items.filter((t) => !t.done).length;
+        return (
+          <div key={g.key} className="hubgroup">
+            <button type="button" className={'hubdayhead' + (g.key === 'overdue' ? ' late' : g.key === day0 ? ' now' : '')} aria-expanded={isOpen} onClick={() => toggle(g.key)}>
+              <span className="caret" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+              <span style={{ flex: 1 }}>{label(g.key)}</span>
+              <span className="hubcount">{left ? left + ' left' : 'all done'}</span>
+            </button>
+            {isOpen && g.items.map((t) => (
+              <div key={t.id} className={'hubrow' + (t.done ? ' isdone' : '')}>
+                <button type="button" className={'check small' + (t.done ? ' done' : '')} aria-label={(t.done ? 'Mark not done: ' : 'Complete: ') + t.title} onClick={() => onCheck(t)}>{t.done ? '✓' : ''}</button>
+                <button type="button" className="linkish hubtitle" onClick={() => onOpen(t)}>{t.title}</button>
+              </div>
+            ))}
+          </div>
+        );
+      })}
       {!list.length && <div className="empty">Nothing due this week.</div>}
       {overlays}
     </Card>
@@ -206,7 +234,7 @@ export default function Hub({ me, asPage = false }) {
         <OrderEditor title="Hub cards" hint="Drag to reorder. Untick to hide a card." items={order} hide
           onChange={(next) => setPrefs({ hub: next.map(({ id, hidden }) => ({ id, hidden: !!hidden })) })} onDone={() => setEditing(false)} />
       )}
-      {shown.map((w) => { const C = RENDER[w.id]; return <C key={w.id} me={me} />; })}
+      {shown.map((w) => { const C = RENDER[w.id]; return <C key={w.id} me={me} prefs={prefs} setPrefs={setPrefs} />; })}
       {!shown.length && <div className="empty">All hub cards are hidden. Press Customize to bring some back.</div>}
     </aside>
   );

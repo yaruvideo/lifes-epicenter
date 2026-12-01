@@ -152,3 +152,9 @@ textarea.field { padding: 10px 12px; min-height: 80px; resize: vertical; line-he
 .check.small { width: 20px; height: 20px; border-radius: 6px; font-size: 12px; }
 .btn.tiny { min-height: 32px; padding: 0 10px; font-size: 13px; }
 .hub .card { padding: 14px; }
+.hubgroup { display: flex; flex-direction: column; gap: 6px; }
+.hubdayhead { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 4px; margin-top: 4px; background: none; border: 0; border-bottom: 1px solid var(--border); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; cursor: pointer; text-align: left; }
+.hubdayhead.late { color: #FF8A8A; }
+.hubdayhead.now { color: var(--accent); }
+.hubdayhead .caret { width: 12px; color: var(--muted); }
+.hubcount { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: 0; }
