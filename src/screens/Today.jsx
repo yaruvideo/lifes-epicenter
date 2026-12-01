@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useItems, other } from '../store.js';
-import { isToday } from '../tasks.js';
+import { isThisWeek, isBlocked, isWaiting } from '../tasks.js';
 import { PEOPLE } from '../config.js';
 import TaskRow from './TaskRow.jsx';
 import QuickAdd from './QuickAdd.jsx';
@@ -27,10 +27,22 @@ export default function Today({ me }) {
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const start = new Date().setHours(0, 0, 0, 0);
+  // This week's tasks (same rule as the Tasks "This Week" list), auto-sorted by due date.
+  // Overdue first, then each day to Sunday, then anything flagged for this week with no date.
+  // Tasks finished today stay visible (ticked) until tomorrow.
+  const day0 = todayStr();
   const show = tasks
-    .filter((t) => isToday(t, tasks) || (t.done && t.myDay && t.doneAt > start))
+    .filter((t) => isThisWeek(t) && !isWaiting(t) && (t.done ? t.doneAt > start : !isBlocked(t, tasks)))
     .filter((t) => who === 'both' || t.owner === who || t.owner === 'both')
-    .sort((a, b) => a.done - b.done || (a.due || '9').localeCompare(b.due || '9'));
+    .sort((a, b) => (a.due || (a.myDay ? day0 : '9')).localeCompare(b.due || (b.myDay ? day0 : '9')) || a.done - b.done || (a.title || '').localeCompare(b.title || ''));
+  const groupOf = (t) => {
+    const d = t.due || (t.myDay ? day0 : '');
+    if (!d) return 'Sometime this week';
+    if (d < day0) return 'Overdue';
+    if (d === day0) return 'Today';
+    const [y, m, dd] = d.split('-').map(Number);
+    return new Date(y, m - 1, dd).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+  };
   const doneToday = tasks.filter((t) => t.done && t.doneAt > start).length;
 
   return (
@@ -76,8 +88,17 @@ export default function Today({ me }) {
       })()}
       <div className="grid">
         <section className="card" aria-labelledby="today-h">
-          <div className="row between"><h2 id="today-h">Today's tasks</h2><a href="#/tasks" className="sub">All tasks →</a></div>
-          {show.length ? show.map((t) => <TaskRow key={t.id} t={t} me={me} all={tasks} onCheck={onCheck} onOpen={onOpen} />) : <div className="empty">Nothing due today. Add something above, or tick "Show on Today" on any task.</div>}
+          <div className="row between"><h2 id="today-h">This week's tasks</h2><a href="#/tasks" className="sub">All tasks →</a></div>
+          {show.length ? show.map((t, i) => {
+            const g = groupOf(t);
+            const head = i === 0 || groupOf(show[i - 1]) !== g;
+            return (
+              <div key={t.id} style={{ display: 'contents' }}>
+                {head && <div className="sub" style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', marginTop: i ? 8 : 0, color: g === 'Overdue' ? 'var(--danger, #e5484d)' : g === 'Today' ? 'var(--accent)' : undefined }}>{g}</div>}
+                <TaskRow t={t} me={me} all={tasks} onCheck={onCheck} onOpen={onOpen} />
+              </div>
+            );
+          }) : <div className="empty">Nothing due this week. Add something above, or tick "Show in This Week" on any task.</div>}
           <div className="sub">{doneToday} done today</div>
         </section>
         {(() => {
