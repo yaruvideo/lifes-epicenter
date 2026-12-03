@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useItems, other, todayStr, timeRange } from '../store.js';
-import { save } from '../db.js';
-import { isThisWeek, isBlocked, isWaiting } from '../tasks.js';
+import { save, patch } from '../db.js';
+import { isThisWeek, isBlocked, isWaiting, weekEnd, syncStep } from '../tasks.js';
 import { PEOPLE } from '../config.js';
 import { goalsFor, logMed, medLogId, totals } from '../health.js';
 import { TYPES, nextUp, progressText } from '../media.js';
@@ -58,6 +58,29 @@ function Week({ me, prefs, setPrefs }) {
     if (!groups.length || groups[groups.length - 1].key !== k) groups.push({ key: k, items: [] });
     groups[groups.length - 1].items.push(t);
   }
+  // Drag a task (⋮⋮ handle) onto another day to change its due date. While dragging, every day left this week
+  // shows as a drop zone, even empty ones. "Sometime this week" clears the date but keeps it in This Week.
+  const [drag, setDrag] = useState(null);
+  const days = [];
+  for (let d = new Date(); ; d.setDate(d.getDate() + 1)) { const k = dayStr(d); if (k > weekEnd()) break; days.push(k); }
+  const shownGroups = !drag ? groups : [
+    ...groups.filter((g) => g.key === 'overdue'),
+    ...days.map((k) => groups.find((g) => g.key === k) || { key: k, items: [] }),
+    groups.find((g) => g.key === 'later') || { key: 'later', items: [] }
+  ];
+  const moveTo = (t, k) => {
+    if (k === keyOf(t) || k === 'overdue') return;
+    const changes = k === 'later' ? { due: null, myDay: false, thisWeek: weekEnd() } : { due: k, myDay: false };
+    patch(t.id, changes);
+    if (t.stepRef) syncStep(t, { due: changes.due });
+  };
+  const dragHandle = (t) => (
+    <span className="draghandle" aria-hidden="true" title="Drag to another day"
+      onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setDrag({ id: t.id, over: keyOf(t) }); }}
+      onPointerMove={(e) => { if (!drag) return; const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-day-key]'); if (el && el.dataset.dayKey !== drag.over) setDrag({ ...drag, over: el.dataset.dayKey }); }}
+      onPointerUp={() => { if (drag) moveTo(t, drag.over); setDrag(null); }}
+      onPointerCancel={() => setDrag(null)}>⋮⋮</span>
+  );
   const label = (k) => k === 'later' ? 'Sometime this week' : k === 'overdue' ? 'Overdue' : k === day0 ? 'Today · ' + shortDay(k) : shortDay(k);
   // Folded headings are saved per person (prefs.hubFolded); old dates drop off as the week moves on.
   const folded = new Set(prefs.hubFolded || []);
@@ -69,18 +92,20 @@ function Week({ me, prefs, setPrefs }) {
   return (
     <Card title="This week's tasks" link="#/tasks" linkLabel="Tasks">
       <div className="sub" style={{ fontSize: 13 }}>{open.length} to do · {list.length - open.length} done today</div>
-      {groups.map((g) => {
+      {shownGroups.map((g) => {
         const isOpen = !folded.has(g.key);
         const left = g.items.filter((t) => !t.done).length;
+        const target = drag && drag.over === g.key && g.key !== 'overdue';
         return (
-          <div key={g.key} className="hubgroup">
+          <div key={g.key} className={'hubgroup' + (target ? ' dropon' : '')} data-day-key={g.key}>
             <button type="button" className={'hubdayhead' + (g.key === 'overdue' ? ' late' : g.key === day0 ? ' now' : '')} aria-expanded={isOpen} onClick={() => toggle(g.key)}>
               <span className="caret" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
               <span style={{ flex: 1 }}>{label(g.key)}</span>
-              <span className="hubcount">{left ? left + ' left' : 'all done'}</span>
+              <span className="hubcount">{!g.items.length ? 'nothing yet' : left ? left + ' left' : 'all done'}</span>
             </button>
             {isOpen && g.items.map((t) => (
-              <div key={t.id} className={'hubrow' + (t.done ? ' isdone' : '')}>
+              <div key={t.id} className={'hubrow' + (t.done ? ' isdone' : '') + (drag?.id === t.id ? ' dragging' : '')}>
+                {!t.done && dragHandle(t)}
                 <button type="button" className={'check small' + (t.done ? ' done' : '')} aria-label={(t.done ? 'Mark not done: ' : 'Complete: ') + t.title} onClick={() => onCheck(t)}>{t.done ? '✓' : ''}</button>
                 <button type="button" className="linkish hubtitle" onClick={() => onOpen(t)}>{t.title}</button>
               </div>
