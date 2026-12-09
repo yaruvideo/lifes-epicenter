@@ -5,14 +5,14 @@ import { addTask } from './tasks.js';
 
 // Quick-capture ideas. An idea is saved in the app first (kind 'idea', so it works offline and syncs to every
 // device). On the PC, once the Obsidian folder is connected, the app writes each new idea as a Markdown file into
-// the vault's Creative/00 Inbox folder (OneDrive then syncs it). Ideas never turn into tasks on their own.
+// the vault's 00 Inbox folder (OneDrive then syncs it). Ideas never turn into tasks on their own.
 export const IDEA_TYPES = ['Video', 'Game', 'Story', 'Character', 'Other'];
 
 export const addIdea = (text, type, me) =>
   save('idea', { text: text.trim(), for: type || '', captured: todayStr(), by: me, created: Date.now(), vaultFile: null, taskId: null });
 
 export function ideaToTask(idea, me) {
-  const notes = 'From an idea captured ' + idea.captured + (idea.for ? ' (' + idea.for + ')' : '') + (idea.vaultFile ? '. In Obsidian: Creative/00 Inbox/' + idea.vaultFile : '') + '.';
+  const notes = 'From an idea captured ' + idea.captured + (idea.for ? ' (' + idea.for + ')' : '') + (idea.vaultFile ? '. In Obsidian: 00 Inbox/' + idea.vaultFile : '') + '.';
   return addTask(idea.text, me, { notes }).then((t) => { patch(idea.id, { taskId: t.id }); return t; });
 }
 
@@ -53,13 +53,9 @@ let state = { status: canUseFolders() ? 'none' : 'unsupported', folder: '', writ
 const set = (s) => { state = { ...state, ...s }; listeners.forEach((fn) => fn(state)); };
 export const onVault = (fn) => { listeners.add(fn); fn(state); return () => listeners.delete(fn); };
 
-// Whichever folder they pick (the vault, Creative, or 00 Inbox itself), end up at Creative/00 Inbox.
-async function inboxOf(h) {
-  if (h.name === '00 Inbox') return h;
-  const creative = h.name === 'Creative' ? h : await h.getDirectoryHandle('Creative', { create: true });
-  return creative.getDirectoryHandle('00 Inbox', { create: true });
-}
-const label = (h) => (h.name === '00 Inbox' ? '00 Inbox' : h.name === 'Creative' ? 'Creative/00 Inbox' : h.name + '/Creative/00 Inbox');
+// Whichever folder they pick (the vault or 00 Inbox itself), end up at the vault's root 00 Inbox.
+const inboxOf = (h) => (h.name === '00 Inbox' ? h : h.getDirectoryHandle('00 Inbox', { create: true }));
+const label = (h) => (h.name === '00 Inbox' ? '00 Inbox' : h.name + '/00 Inbox');
 
 export async function pickFolder() {
   const h = await window.showDirectoryPicker({ id: 'obsidian-vault', mode: 'readwrite' });

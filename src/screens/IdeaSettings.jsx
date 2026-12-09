@@ -15,7 +15,7 @@ function VaultCard() {
       <h3 style={{ margin: 0 }}>Obsidian vault</h3>
       {v.status === 'unsupported' && <p className="sub">This device can't write to folders (phones and some browsers can't). Ideas you save here sync to your PC, and the PC app puts them in Obsidian.</p>}
       {v.status === 'none' && (<>
-        <p className="sub">Pick your <b>TCoFN</b> vault folder (in OneDrive › Obsidian Shtuff). New ideas will be written to <b>Creative/00 Inbox</b>. When the browser asks, choose <b>Allow on every visit</b> so it keeps working without asking again.</p>
+        <p className="sub">Pick your <b>TCoFN</b> vault folder (in OneDrive › Obsidian Shtuff). New ideas will be written to <b>00 Inbox</b>. When the browser asks, choose <b>Allow on every visit</b> so it keeps working without asking again.</p>
         <div><button className="btn" onClick={go(pickFolder)}>Connect vault folder</button></div>
       </>)}
       {v.status === 'needs-click' && (<>
