@@ -23,6 +23,8 @@ export default defineConfig({
         display: 'standalone',
         background_color: '#131019',
         theme_color: '#131019',
+        // Right-click the taskbar icon (or long-press on Android) for "New idea".
+        shortcuts: [{ name: 'New idea', short_name: 'Idea', url: './#/idea', icons: [{ src: 'icon-192.png', sizes: '192x192' }] }],
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

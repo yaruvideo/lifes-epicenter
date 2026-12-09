@@ -161,3 +161,13 @@ textarea.field { padding: 10px 12px; min-height: 80px; resize: vertical; line-he
 .hubgroup.dropon { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: var(--r); box-shadow: inset 0 0 0 2px var(--accent); }
 .hubrow.dragging { opacity: .45; }
 .hubrow .draghandle { padding: 4px 0; margin-right: -4px; }
+
+/* Quick-capture ideas */
+.ideabtn { margin: 4px 8px 0; }
+.ideafab { display: none; }
+.ideacap { width: min(560px, 100%); }
+.idearow { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .ideafab { display: grid; place-items: center; position: fixed; right: 16px; bottom: calc(72px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--accent); color: var(--on-accent); font-size: 24px; box-shadow: 0 6px 20px rgba(0,0,0,.45); z-index: 6; cursor: pointer; }
+  .ideacap { align-self: start; margin-top: 10vh; }
+}

@@ -18,12 +18,14 @@ import GameDev from './screens/GameDev.jsx';
 import Video from './screens/Video.jsx';
 import Client from './screens/Client.jsx';
 import Hub from './screens/Hub.jsx';
+import Ideas, { IdeaCapture } from './screens/Ideas.jsx';
+import { startVault } from './ideas.js';
 import { startReminders } from './reminders.js';
 import { device } from './db.js';
 import { refreshApp } from './refresh.js';
 
 const MAIN = [
-  ['journal', 'Journal'], ['tasks', 'Tasks'],
+  ['journal', 'Journal'], ['tasks', 'Tasks'], ['ideas', 'Ideas'],
   ['calendar', 'Calendar'], ['health', 'Health & macros'], ['recipes', 'Recipes'], ['shared', 'Shared with Hannah']
 ];
 const LIBRARY = [['games', 'Games'], ['books', 'Books & manga'], ['shows', 'Shows & movies']];
@@ -31,21 +33,32 @@ const SECTIONS = [['gamedev', 'Game Dev', '#FF9F45'], ['video', 'Video Projects'
 const NAMES = Object.fromEntries([...MAIN, ...LIBRARY, ...SECTIONS, ['hub', 'Hub'], ['appearance', 'Appearance'], ['settings', 'Settings']].map(([id, n]) => [id, n]));
 
 // Today was retired on 2026-12-01: the Hub covers it, and Journal is the start page. Old #/today links land on Journal.
-const route = () => { const r = location.hash.replace(/^#\/?/, ''); return !r || r === 'today' ? 'journal' : r; };
+const route = () => { const r = location.hash.replace(/^#\/?/, ''); return !r || r === 'today' || r === 'idea' ? 'journal' : r; };
+// #/idea (the "New idea" shortcut on the app icon) opens the quick-capture pop-up.
+const wantsIdea = () => /^#\/?idea$/.test(location.hash);
 
 export default function App() {
   const [page, setPage] = useState(route);
   const [me] = useMe();
   const [refreshing, setRefreshing] = useState(false);
+  const [idea, setIdea] = useState(wantsIdea);
   const [sync, setSync] = useState(null);
   const looks = useItems('look');
 
   useEffect(() => {
-    const h = () => setPage(route());
+    const h = () => { setPage(route()); if (wantsIdea()) setIdea(true); };
     window.addEventListener('hashchange', h);
     return () => window.removeEventListener('hashchange', h);
   }, []);
   useEffect(() => onStatus(setSync), []);
+  useEffect(() => startVault(), []);
+  // Alt+I opens the Idea pop-up from anywhere in the app.
+  useEffect(() => {
+    const k = (e) => { if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'i') { e.preventDefault(); setIdea(true); } };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
+  const closeIdea = () => { setIdea(false); if (wantsIdea()) history.replaceState(null, '', '#/journal'); };
   useEffect(() => { start(); return startReminders(() => device.get('me', 'yaru')); }, []);
 
   const look = looks.find((l) => l.id === 'look-' + me) || { ...DEFAULT_LOOK, theme: me === 'hannah' ? 'classic' : 'eva01' };
@@ -59,6 +72,7 @@ export default function App() {
   if (page === 'hub') screen = <Hub me={me} asPage />;
   else if (page === 'tasks') screen = <Tasks me={me} />;
   else if (page === 'journal') screen = <Journal me={me} />;
+  else if (page === 'ideas') screen = <Ideas me={me} onNew={() => setIdea(true)} />;
   else if (page === 'health') screen = <Health me={me} />;
   else if (page === 'recipes') screen = <Recipes me={me} />;
   else if (page === 'calendar') screen = <Calendar me={me} />;
@@ -78,6 +92,7 @@ export default function App() {
     <div className="shell">
       <nav className="side" aria-label="Main">
         <div className="brand"><div className="logo">E</div>Life's Epicenter</div>
+        <button type="button" className="btn small ideabtn" onClick={() => setIdea(true)} title="New idea (Alt+I)">💡 Idea</button>
         <div className="navgroup">{MAIN.map(([id, label]) => link(id, id === 'shared' ? 'Shared with ' + PEOPLE[me === 'yaru' ? 'hannah' : 'yaru'].name : label))}<span className="navhub">{link('hub', 'Hub')}</span></div>
         <div className="navgroup"><div className="navlabel">Library</div>{LIBRARY.map(([id, label]) => link(id, label))}</div>
         <div className="navgroup"><div className="navlabel">Sections</div>{SECTIONS.map(([id, label, c]) => link(id, label, <span className="dot" style={{ background: c }} />))}</div>
@@ -95,6 +110,8 @@ export default function App() {
           <a key={id} href={'#/' + id} className={page === id ? 'on' : ''}>{label}</a>
         ))}
       </nav>
+      <button type="button" className="ideafab" onClick={() => setIdea(true)} aria-label="New idea">💡</button>
+      {idea && <IdeaCapture me={me} onClose={closeIdea} />}
     </div>
     </ProjectsProvider>
   );
