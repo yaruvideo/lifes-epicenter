@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { save } from '../db.js';
-import { useItems } from '../store.js';
-import { IDEA_TYPES, DEFAULT_IDEA_TEMPLATES, templateFor, onVault, pickFolder, forgetFolder, reconnect } from '../ideas.js';
+import { todayStr } from '../store.js';
+import { IDEA_TYPES, loadTemplates, markdown, onVault, pickFolder, forgetFolder, reconnect } from '../ideas.js';
 
 // Settings > Ideas and Obsidian: which vault folder this device writes to, and the template each idea type uses.
 function VaultCard() {
@@ -33,21 +32,23 @@ function VaultCard() {
 
 
 function Templates() {
-  const saved = useItems('ideatemplates')[0]?.templates || {};
+  const [v, setV] = useState(null);
+  const [tpl, setTpl] = useState(null);
   const [type, setType] = useState('Video');
-  const [text, setText] = useState(null);
-  const value = text ?? templateFor(type, saved);
-  const store = (t) => save('ideatemplates', { id: 'ideatemplates', templates: { ...saved, [type]: t } });
+  useEffect(() => onVault(setV), []);
+  useEffect(() => { loadTemplates().then(setTpl); }, [v?.status, v?.folder]);
+  if (!tpl) return null;
+  const t = tpl[type];
+  const sample = markdown({ text: 'Your idea goes here', for: type, captured: todayStr() }, t.text);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 6 }}>
       <h3 style={{ margin: 0 }}>Idea templates</h3>
-      <p className="sub">What goes in the file under the date and type. <b>{'{{idea}}'}</b> is replaced by what you typed. "None" is used when no type is picked.</p>
+      <p className="sub">Each type uses your Obsidian template from <b>08 Templates</b>, so to change one, edit it in Obsidian. Every file keeps <b>type: idea</b>, <b>for</b> and <b>captured</b> on top so your Creative Dashboard's Inbox Ideas view finds it.</p>
       <div className="seg" role="group" aria-label="Idea type">
-        {[...IDEA_TYPES, ''].map((t) => <button key={t || 'none'} type="button" aria-pressed={type === t} onClick={() => { setType(t); setText(null); }}>{t || 'None'}</button>)}
+        {[...IDEA_TYPES, ''].map((x) => <button key={x || 'none'} type="button" aria-pressed={type === x} onClick={() => setType(x)}>{x || 'None'}</button>)}
       </div>
-      <textarea className="field" rows={9} style={{ fontFamily: 'ui-monospace, Consolas, monospace', fontSize: 13 }} value={value} aria-label={'Template for ' + (type || 'no type')}
-        onChange={(e) => setText(e.target.value)} onBlur={() => { if (text != null) { store(text); setText(null); } }} />
-      <div className="row"><button type="button" className="btn ghost small" onClick={() => { store(DEFAULT_IDEA_TEMPLATES[type]); setText(null); }}>Reset to default</button><span className="sub">Saves when you click away.</span></div>
+      <div className="sub" style={{ fontSize: 13 }}>{t.source ? 'From your vault: ' + t.source : 'Built-in copy of your template (connect the TCoFN folder to read the live one).'}</div>
+      <pre className="note" style={{ margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'ui-monospace, Consolas, monospace', fontSize: 13 }}>{sample}</pre>
     </div>
   );
 }

@@ -23,22 +23,58 @@ export function fileName(idea) {
   return idea.captured + (short ? ' ' + short : ' idea');
 }
 
-// Each type writes its own body under the front matter ({{idea}} is replaced by the idea's text). Edited in
-// Settings > Idea templates and saved as the shared item 'ideatemplates' (data.templates { Video: '...', ... }).
-const BASE = '**Idea:** {{idea}}\n**Why it\'s interesting:**\n';
-export const DEFAULT_IDEA_TEMPLATES = {
-  '': BASE,
-  Video: BASE + '**Format:** (Long-form / Short / Devlog / Play journal)\n**Hook:**\n**Series:**\n**Rough beats:**\n- \n',
-  Game: BASE + '**Genre:**\n**Core mechanic:**\n**Player fantasy:**\n**Scope:** (jam / small / big)\n**Fits:** (Second Sun / Spell Unbound / new)\n',
-  Story: BASE + '**Premise:**\n**Genre / tone:**\n**Key characters:**\n**Hook or twist:**\n',
-  Character: BASE + '**Name:**\n**Role:**\n**Look:**\n**Personality:**\n**Wants / fears:**\n**Fits into:**\n',
-  Other: BASE
+// Each type is built from the person's own Obsidian template in the vault's "08 Templates" folder, read fresh at
+// write time (so editing it in Obsidian is all it takes). The front matter always starts type: idea / for / captured
+// (the Creative Dashboard's "Inbox Ideas" view lists type == idea), then the template's other properties; the body
+// starts with Idea / Why it's interesting, then the template's own lines. Built-in copies are used when the vault
+// folder isn't readable (e.g. only 00 Inbox was picked).
+export const TEMPLATE_FILES = {
+  Video: ['Creative - Video Idea.md'],
+  Game: ['Creative - Game Concept.md'],
+  Story: ['Creative - Story.md', 'Creative - Story Idea.md', 'Creative - Quick Idea.md'],
+  Character: ['Creative - Character.md'],
+  Other: ['Creative - Quick Idea.md'],
+  '': ['Creative - Quick Idea.md']
 };
-export const templateFor = (type, saved) => (saved?.[type || ''] ?? DEFAULT_IDEA_TEMPLATES[type || ''] ?? BASE);
+const QUICK = "---\ntype: idea\nfor: \ncaptured: {{date}}\n---\n**Idea:** \n**Why it's interesting:** \n";
+export const BUILT_IN = {
+  'Creative - Quick Idea.md': QUICK,
+  'Creative - Video Idea.md': "---\ntype: video\nstatus: idea\ngame: \nformat: \n---\n<!-- status: idea / planned / recording / editing / published -->\n<!-- format: longplay / highlight / guide / essay / short -->\n**Hook (one sentence):** \n**What makes it worth watching:** \n**Footage needed:** \n**Notes:** \n",
+  'Creative - Game Concept.md': "---\ntype: game\nstatus: idea\ngenre: \n---\n<!-- status: idea / GDD / prototype / shelved -->\n**Pitch (one sentence):** \n**Core loop:** \n**Inspirations:** \n**Characters:** [[ ]]\n**Open questions:** \n",
+  'Creative - Character.md': "---\ntype: character\nproject: \nrole: \nart: \n---\n<!-- role: protagonist / antagonist / support / NPC -->\n**Concept (one sentence):** \n**Look:** \n**Personality:** \n**Wants / fears:** \n**Connections:** [[ ]]\n"
+};
 
-export function markdown(idea, saved) {
-  const body = templateFor(idea.for, saved).split('{{idea}}').join(idea.text);
-  return '---\ntype: idea\nfor: ' + (idea.for || '') + '\ncaptured: ' + idea.captured + '\n---\n' + body + (body.endsWith('\n') ? '' : '\n');
+function split(md) {
+  const t = md.replace(/\r\n/g, '\n');
+  const m = t.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+  return m ? { fm: m[1].split('\n'), body: m[2] } : { fm: [], body: t };
+}
+
+export function markdown(idea, template = QUICK) {
+  const date = idea.captured;
+  const { fm, body } = split(template.split('{{date}}').join(date));
+  const own = ['type', 'for', 'captured'];
+  const extra = fm.filter((l) => l.trim() && !own.includes(l.split(':')[0].trim()));
+  const head = ['type: idea', 'for: ' + (idea.for || ''), 'captured: ' + date, ...extra].join('\n');
+  let rest = body.replace(/^\n+/, '');
+  if (/^\*\*Idea:\*\*.*$/m.test(rest)) rest = rest.replace(/^\*\*Idea:\*\*.*$/m, () => '**Idea:** ' + idea.text);
+  else rest = '**Idea:** ' + idea.text + "\n**Why it's interesting:** \n" + rest;
+  return '---\n' + head + '\n---\n' + rest + (rest.endsWith('\n') ? '' : '\n');
+}
+
+// { Video: { text, source }, ... } where source is the vault file used, or '' for the built-in copy.
+export async function loadTemplates() {
+  let dir = null;
+  try { const h = await getHandle(); if (h && (await h.queryPermission({ mode: 'read' })) === 'granted' && h.name !== '00 Inbox') dir = await h.getDirectoryHandle('08 Templates'); } catch { dir = null; }
+  const out = {};
+  for (const [type, names] of Object.entries(TEMPLATE_FILES)) {
+    out[type] = null;
+    if (dir) for (const n of names) {
+      try { out[type] = { text: await (await (await dir.getFileHandle(n)).getFile()).text(), source: '08 Templates/' + n }; break; } catch { /* try the next name */ }
+    }
+    if (!out[type]) { const n = names.find((x) => BUILT_IN[x]); out[type] = { text: BUILT_IN[n], source: '' }; }
+  }
+  return out;
 }
 
 // The folder handle the person picked is kept in its own small browser database (it can't go in the synced data).
@@ -101,14 +137,14 @@ export async function flush() {
     const todo = (await all('idea')).filter((i) => i.by === me && !i.vaultFile && !done.has(i.id) && i.text);
     if (!todo.length) return;
     const dir = await inboxOf(await getHandle());
-    const saved = (await all('ideatemplates'))[0]?.templates;
+    const tpl = await loadTemplates();
     let n = 0;
     for (const idea of todo.sort((a, b) => a.created - b.created)) {
       const base = fileName(idea);
       let name = base + '.md';
       for (let k = 2; await exists(dir, name); k++) name = base + ' (' + k + ').md';
       const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
-      await w.write(markdown(idea, saved));
+      await w.write(markdown(idea, tpl[idea.for || '']?.text));
       await w.close();
       done.add(idea.id);
       device.set('ideas-written', [...done]);
