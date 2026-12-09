@@ -5,6 +5,7 @@ import { PEOPLE } from '../config.js';
 import { enablePush, pushEnabled } from '../push.js';
 import { refreshApp } from '../refresh.js';
 import ProjectTemplates from './ProjectTemplates.jsx';
+import IdeaSettings from './IdeaSettings.jsx';
 import { createHousehold, currentUser, getClient, householdId, joinHousehold, keys, onStatus, saveKeys, start, syncNow } from '../sync.js';
 
 export default function Settings() {
@@ -128,6 +129,7 @@ export default function Settings() {
       </section>
 
       <ProjectTemplates />
+      <IdeaSettings />
 
       <section className="card" aria-labelledby="bk-h">
         <h2 id="bk-h">Backup</h2>

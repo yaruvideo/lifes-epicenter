@@ -23,8 +23,22 @@ export function fileName(idea) {
   return idea.captured + (short ? ' ' + short : ' idea');
 }
 
-export function markdown(idea) {
-  return '---\ntype: idea\nfor: ' + (idea.for || '') + '\ncaptured: ' + idea.captured + '\n---\n**Idea:** ' + idea.text + '\n**Why it\'s interesting:**\n';
+// Each type writes its own body under the front matter ({{idea}} is replaced by the idea's text). Edited in
+// Settings > Idea templates and saved as the shared item 'ideatemplates' (data.templates { Video: '...', ... }).
+const BASE = '**Idea:** {{idea}}\n**Why it\'s interesting:**\n';
+export const DEFAULT_IDEA_TEMPLATES = {
+  '': BASE,
+  Video: BASE + '**Format:** (Long-form / Short / Devlog / Play journal)\n**Hook:**\n**Series:**\n**Rough beats:**\n- \n',
+  Game: BASE + '**Genre:**\n**Core mechanic:**\n**Player fantasy:**\n**Scope:** (jam / small / big)\n**Fits:** (Second Sun / Spell Unbound / new)\n',
+  Story: BASE + '**Premise:**\n**Genre / tone:**\n**Key characters:**\n**Hook or twist:**\n',
+  Character: BASE + '**Name:**\n**Role:**\n**Look:**\n**Personality:**\n**Wants / fears:**\n**Fits into:**\n',
+  Other: BASE
+};
+export const templateFor = (type, saved) => (saved?.[type || ''] ?? DEFAULT_IDEA_TEMPLATES[type || ''] ?? BASE);
+
+export function markdown(idea, saved) {
+  const body = templateFor(idea.for, saved).split('{{idea}}').join(idea.text);
+  return '---\ntype: idea\nfor: ' + (idea.for || '') + '\ncaptured: ' + idea.captured + '\n---\n' + body + (body.endsWith('\n') ? '' : '\n');
 }
 
 // The folder handle the person picked is kept in its own small browser database (it can't go in the synced data).
@@ -91,13 +105,14 @@ export async function flush() {
     const todo = (await all('idea')).filter((i) => i.by === me && !i.vaultFile && !done.has(i.id) && i.text);
     if (!todo.length) return;
     const dir = await inboxOf(await getHandle());
+    const saved = (await all('ideatemplates'))[0]?.templates;
     let n = 0;
     for (const idea of todo.sort((a, b) => a.created - b.created)) {
       const base = fileName(idea);
       let name = base + '.md';
       for (let k = 2; await exists(dir, name); k++) name = base + ' (' + k + ').md';
       const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
-      await w.write(markdown(idea));
+      await w.write(markdown(idea, saved));
       await w.close();
       done.add(idea.id);
       device.set('ideas-written', [...done]);
