@@ -7,7 +7,7 @@ const UNITS = [['day', 'day', 'days'], ['week', 'week', 'weeks'], ['month', 'mon
 // Google Calendar-style repeat chooser: quick presets, then "every N days/weeks/months/years",
 // which days of the week, day-of-month or "3rd Tuesday", and an optional end date.
 // `anchor` is the due/start date (YYYY-MM-DD) the repeat counts from.
-export default function RepeatPicker({ value, onChange, anchor, label = 'Repeats' }) {
+export default function RepeatPicker({ value, onChange, anchor, label = 'Repeats', round = 0 }) {
   const base = anchor || todayStr();
   const a = new Date(base + 'T12:00:00');
   const rule = toRule(value, base);
@@ -20,7 +20,7 @@ export default function RepeatPicker({ value, onChange, anchor, label = 'Repeats
     ['monthnth', 'Monthly on ' + nthLabel(nth, wday), { unit: 'month', every: 1, days: [], monthBy: 'weekday', nth, wday }],
     ['yearly', 'Yearly on ' + a.toLocaleDateString([], { month: 'long', day: 'numeric' }), { unit: 'year', every: 1, days: [] }],
   ];
-  const same = (r, p) => r && r.unit === p.unit && r.every === p.every && !r.until && (r.monthBy || 'date') === (p.monthBy || 'date')
+  const same = (r, p) => r && r.unit === p.unit && r.every === p.every && !r.until && !r.count && (r.monthBy || 'date') === (p.monthBy || 'date')
     && (p.unit !== 'week' || (r.days.length === p.days.length && p.days.every((d) => r.days.includes(d))))
     && (!p.monthBy || (r.nth === p.nth && r.wday === p.wday));
   const preset = !rule ? '' : (presets.find(([, , p]) => same(rule, p)) || ['custom'])[0];
@@ -29,7 +29,7 @@ export default function RepeatPicker({ value, onChange, anchor, label = 'Repeats
   const pickPreset = (key) => {
     if (!key) return onChange(null);
     if (key === 'custom') return onChange(rule || presets[2][2]);
-    onChange({ ...presets.find(([k]) => k === key)[2], until: null });
+    onChange({ ...presets.find(([k]) => k === key)[2], until: null, count: null });
   };
   const toggleDay = (d) => {
     const days = rule.days.includes(d) ? rule.days.filter((x) => x !== d) : [...rule.days, d];
@@ -73,12 +73,20 @@ export default function RepeatPicker({ value, onChange, anchor, label = 'Repeats
           )}
           <div className="row" style={{ gap: 8, alignItems: 'center' }}>
             <span>Ends</span>
-            <select className="field" aria-label="Ends" style={{ width: 'auto' }} value={rule.until ? 'on' : 'never'}
-              onChange={(e) => { if (e.target.value === 'never') return set({ until: null }); const d = new Date(a); d.setMonth(d.getMonth() + 3); set({ until: d.toISOString().slice(0, 10) }); }}>
-              <option value="never">Never</option><option value="on">On a date</option>
+            <select className="field" aria-label="Ends" style={{ width: 'auto' }} value={rule.until ? 'on' : rule.count ? 'after' : 'never'}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v === 'never') return set({ until: null, count: null });
+                if (v === 'after') return set({ until: null, count: 10 });
+                const d = new Date(a); d.setMonth(d.getMonth() + 3); set({ count: null, until: d.toISOString().slice(0, 10) });
+              }}>
+              <option value="never">Never</option><option value="on">On a date</option><option value="after">After a number of times</option>
             </select>
             {rule.until && <input type="date" className="field" aria-label="Last date" style={{ width: 'auto' }} value={rule.until} min={base} onChange={(e) => set({ until: e.target.value || null })} />}
+            {rule.count && <><input type="number" min="1" max="999" className="field" aria-label="Number of times" style={{ width: 80 }} value={rule.count}
+              onChange={(e) => set({ count: Math.max(1, Math.min(999, parseInt(e.target.value, 10) || 1)) })} /><span>{rule.count === 1 ? 'time' : 'times'}</span></>}
           </div>
+          {rule.count && round > 1 && <div className="sub" style={{ fontSize: 12 }}>This is time {round} of {rule.count}.</div>}
           <div className="sub" style={{ fontSize: 13 }}>↻ {repeatLabel(rule, base)}{!anchor && rule.unit !== 'day' ? ' (counting from today; set a date to change that)' : ''}</div>
         </div>
       )}

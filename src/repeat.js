@@ -2,6 +2,7 @@
 // Older items store a single word ('daily', 'weekdays', 'weekly', 'monthly'). New ones store
 // { unit: 'day' | 'week' | 'month' | 'year', every: 1, days: [0-6], until: 'YYYY-MM-DD' | null }
 // where days (weeks only) are 0 = Sunday ... 6 = Saturday, and until is an optional last date.
+// count (optional) ends it after that many times; tasks track which time they're on in `round`.
 // Months can also go by weekday: { unit: 'month', monthBy: 'weekday', nth: 1-4 or -1 (last), wday: 0-6 }, e.g. "the 3rd Tuesday".
 import { todayStr } from './store.js';
 
@@ -30,7 +31,7 @@ export function toRule(r, anchor) {
   }
   const unit = ['day', 'week', 'month', 'year'].includes(r.unit) ? r.unit : 'week';
   const days = unit === 'week' ? ((r.days || []).length ? [...new Set(r.days)].sort((a, b) => rank(a) - rank(b)) : [anchorDay]) : [];
-  const rule = { unit, every: Math.max(1, parseInt(r.every, 10) || 1), days, until: r.until || null };
+  const rule = { unit, every: Math.max(1, parseInt(r.every, 10) || 1), days, until: r.until || null, count: Math.max(0, parseInt(r.count, 10) || 0) || null };
   if (unit === 'month' && r.monthBy === 'weekday') Object.assign(rule, { monthBy: 'weekday', ...nthOf(anchor), ...(r.wday != null ? { nth: r.nth, wday: r.wday } : {}) });
   return rule;
 }
@@ -66,6 +67,7 @@ export function repeatLabel(r, anchor) {
     if (unit === 'week') s += ' on ' + days.map((d) => DAY_SHORT[d]).join(', ');
     if (rule.monthBy === 'weekday') s += ' on ' + nthLabel(rule.nth, rule.wday);
   }
+  if (rule.count) s += ', ' + (rule.count === 1 ? 'once' : rule.count + ' times');
   if (until) s += ' until ' + parse(until).toLocaleDateString([], { month: 'short', day: 'numeric' });
   return s;
 }
@@ -102,12 +104,8 @@ export function nextDue(due, repeat) {
   return next;
 }
 
-// Does a repeating event that starts on `start` happen on `date`? (Both YYYY-MM-DD.)
-export function occursOn(repeat, start, date, skip = []) {
-  if (!start || date < start || skip.includes(date)) return false;
-  const rule = toRule(repeat, start);
-  if (!rule) return date === start;
-  if (rule.until && date > rule.until) return false;
+// Does the rule's pattern land on `date`, counting from `start`? (Ignores end dates.)
+function matches(rule, start, date) {
   const a = parse(start), b = parse(date);
   if (rule.unit === 'day') return daysBetween(a, b) % rule.every === 0;
   if (rule.unit === 'week') return rule.days.includes(b.getDay()) && (daysBetween(mondayOf(a), mondayOf(b)) / 7) % rule.every === 0;
@@ -118,6 +116,31 @@ export function occursOn(repeat, start, date, skip = []) {
   if (rule.unit === 'month') return dayMatch && months % rule.every === 0;
   return dayMatch && b.getMonth() === a.getMonth() && (months / 12) % rule.every === 0;
 }
+
+// The last date of an "after N times" series that starts on `start`.
+const lastCache = new Map();
+export function lastOf(rule, start) {
+  const key = JSON.stringify(rule) + start;
+  if (lastCache.has(key)) return lastCache.get(key);
+  const open = { ...rule, until: null };
+  let d = matches(open, start, start) ? start : stepAfter(open, start);
+  for (let i = 1; i < rule.count; i++) d = stepAfter(open, d);
+  lastCache.set(key, d);
+  return d;
+}
+
+// Does a repeating event that starts on `start` happen on `date`? (Both YYYY-MM-DD.)
+export function occursOn(repeat, start, date, skip = []) {
+  if (!start || date < start || skip.includes(date)) return false;
+  const rule = toRule(repeat, start);
+  if (!rule) return date === start;
+  if (rule.until && date > rule.until) return false;
+  if (rule.count && date > lastOf(rule, start)) return false;
+  return matches(rule, start, date);
+}
+
+// The day before a date, for ending a series just before a given time.
+export const dayBefore = (date) => { const d = parse(date); d.setDate(d.getDate() - 1); return iso(d); };
 
 // Every event happening on a day, with repeating ones copied onto that date (`series` keeps the original date).
 export function eventsOn(events, date) {

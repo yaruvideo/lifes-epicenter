@@ -50,12 +50,15 @@ export async function completeTask(t, me, outcome = '') {
   await save('journal', { type: 'task', text: outcome.trim(), title: t.title, list: t.list, taskId: t.id, by: me, at: Date.now() });
   if (t.repeat) {
     const { id, done, doneAt, doneBy, outcome: _o, stepRef: _s, ...rest } = t;
-    const due = nextDue(t.due, t.repeat);
+    // "After N times": `round` is which time this one was (1 for the first).
+    const round = t.round || 1;
+    const count = typeof t.repeat === 'object' && t.repeat ? parseInt(t.repeat.count, 10) || 0 : 0;
+    const due = count && round >= count ? null : nextDue(t.due, t.repeat);
     // No next round once the repeat has passed its end date.
     // The next round stays out of sight until its day (showFrom), so a finished repeat doesn't reappear right away.
     // A reminder moves with it, keeping its time of day.
     const remindAt = t.remindAt && due ? due + t.remindAt.slice(10) : null;
-    if (due) await save('task', { ...rest, due, showFrom: due, remindAt, subtasks: cloneSubs(t.subtasks, true), created: Date.now() });
+    if (due) await save('task', { ...rest, round: round + 1, due, showFrom: due, remindAt, subtasks: cloneSubs(t.subtasks, true), created: Date.now() });
   }
 }
 
