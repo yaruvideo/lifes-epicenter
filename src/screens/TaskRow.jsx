@@ -1,3 +1,4 @@
+import { repeatLabel } from '../repeat.js';
 import { ownerLabel, ownerStyle, todayStr } from '../store.js';
 import { PRIORITY, isBlocked } from '../tasks.js';
 import { projectOf, useProjects } from '../projectlinks.js';
@@ -15,7 +16,7 @@ export default function TaskRow({ t, me, all = [], onCheck, onOpen, handle, clas
       <button type="button" className="title" onClick={() => onOpen(t)}>
         {t.title}
         <span className="sub" style={{ display: 'block', fontSize: 12 }}>
-          {[blocker && '🔒 Waiting on: ' + blocker.title, t.due && (overdue ? 'Overdue · ' : 'Due ') + t.due, t.repeat && '↻ ' + t.repeat, t.remindAt && '🔔 ' + t.remindAt.replace('T', ' '), subs.length && subs.filter((s) => s.done).length + '/' + subs.length + ' sub-tasks'].filter(Boolean).join(' · ')}
+          {[blocker && '🔒 Waiting on: ' + blocker.title, t.due && (overdue ? 'Overdue · ' : 'Due ') + t.due, t.repeat && '↻ ' + repeatLabel(t.repeat, t.due), t.remindAt && '🔔 ' + t.remindAt.replace('T', ' '), subs.length && subs.filter((s) => s.done).length + '/' + subs.length + ' sub-tasks'].filter(Boolean).join(' · ')}
         </span>
       </button>
       {project && <span className="chip projchip" title={project.group}>{project.name}</span>}

@@ -4,6 +4,7 @@ import { useItems, other, todayStr, timeRange } from '../store.js';
 import { PEOPLE } from '../config.js';
 import TaskRow from './TaskRow.jsx';
 import QuickAdd from './QuickAdd.jsx';
+import { eventsBetween } from '../repeat.js';
 import useTaskActions from './useTaskActions.jsx';
 
 export default function Shared({ me }) {
@@ -20,7 +21,7 @@ export default function Shared({ me }) {
   const addItem = (e) => { e.preventDefault(); if (item.trim()) { save('grocery', { name: item.trim(), done: false, by: me, at: Date.now() }); setItem(''); } };
   const today = todayStr();
   const weekEnd = (() => { const d = new Date(); d.setDate(d.getDate() + 7); return d.toISOString().slice(0, 10); })();
-  const together = events.filter((e) => e.who === 'both' && e.date >= today && e.date <= weekEnd).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+  const together = eventsBetween(events, today, weekEnd).filter((e) => e.who === 'both').sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
   const sharedTasks = tasks.filter((t) => t.owner === 'both' && !t.done);
   const avatar = (p) => <span aria-hidden="true" style={{ flex: 'none', width: 34, height: 34, borderRadius: '50%', display: 'grid', placeItems: 'center', fontWeight: 700, background: PEOPLE[p].color, color: 'var(--on-accent)' }}>{PEOPLE[p].name[0]}</span>;
 
@@ -67,7 +68,7 @@ export default function Shared({ me }) {
         <section className="card" aria-labelledby="week-h">
           <div className="row between"><h2 id="week-h">This week together</h2><a href="#/calendar" className="sub">Calendar →</a></div>
           {together.length ? together.map((e) => (
-            <div key={e.id} className="task"><span className="sub" style={{ flex: '0 0 130px', fontSize: 13 }}>{new Date(e.date + 'T12:00').toLocaleDateString([], { weekday: 'short', day: 'numeric' })}{timeRange(e) ? ' · ' + timeRange(e) : ''}</span><b style={{ flex: 1 }}>{e.title}</b></div>
+            <div key={e.id + e.date} className="task"><span className="sub" style={{ flex: '0 0 130px', fontSize: 13 }}>{new Date(e.date + 'T12:00').toLocaleDateString([], { weekday: 'short', day: 'numeric' })}{timeRange(e) ? ' · ' + timeRange(e) : ''}</span><b style={{ flex: 1 }}>{e.title}</b></div>
           )) : <div className="empty">Nothing planned together this week.</div>}
         </section>
         <section className="card" aria-labelledby="st-h">

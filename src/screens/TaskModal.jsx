@@ -1,3 +1,4 @@
+import RepeatPicker from './RepeatPicker.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { newId, patch, remove, save } from '../db.js';
 import { useItems, todayStr } from '../store.js';
@@ -104,11 +105,7 @@ export default function TaskModal({ task, me, onClose, onCheck }) {
               <option value="">None</option>{PRIORITY_ORDER.map((p) => <option key={p}>{p}</option>)}
             </select>
           </label>
-          <label className="lbl">Repeats
-            <select className="field" value={t.repeat || ''} onChange={(e) => set({ repeat: e.target.value || null })}>
-              <option value="">Never</option><option value="daily">Daily</option><option value="weekdays">Weekdays</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
-            </select>
-          </label>
+          <RepeatPicker value={t.repeat} anchor={t.due} onChange={(r) => set({ repeat: r })} />
           <div className="lbl">Waiting on
             <SearchPick label="Waiting on" value={t.waitingOn} onChange={(id) => set({ waitingOn: id })}
               options={others.map((o) => ({ id: o.id, label: o.title, hint: listName(o.list, lists) }))} placeholder="Nothing (type to search)" />

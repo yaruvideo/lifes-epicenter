@@ -1,3 +1,4 @@
+import { nextDue } from './repeat.js';
 import { db, newId, patch, save } from './db.js';
 import { todayStr, useItems } from './store.js';
 
@@ -32,17 +33,6 @@ export function addTask(title, me, extra = {}) {
   return save('task', { title: title.trim(), owner: me, list: 'inbox', due: null, priority: null, repeat: null, notes: '', subtasks: [], done: false, myDay: false, created: Date.now(), ...extra });
 }
 
-function nextDue(due, repeat) {
-  const d = due ? new Date(due + 'T12:00:00') : new Date();
-  if (repeat === 'daily') d.setDate(d.getDate() + 1);
-  else if (repeat === 'weekdays') { do d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6); }
-  else if (repeat === 'weekly') d.setDate(d.getDate() + 7);
-  else if (repeat === 'monthly') d.setMonth(d.getMonth() + 1);
-  const next = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  // Finishing a late one doesn't bring it back today: keep stepping until the next round is after today.
-  return next <= todayStr() ? nextDue(next, repeat) : next;
-}
-
 // Changes one checklist step (by id, whichever stage it's in) inside a video or client project.
 export async function updateStepItem(parentId, itemId, changes) {
   const row = await db.items.get(parentId);
@@ -61,8 +51,11 @@ export async function completeTask(t, me, outcome = '') {
   if (t.repeat) {
     const { id, done, doneAt, doneBy, outcome: _o, stepRef: _s, ...rest } = t;
     const due = nextDue(t.due, t.repeat);
+    // No next round once the repeat has passed its end date.
     // The next round stays out of sight until its day (showFrom), so a finished repeat doesn't reappear right away.
-    await save('task', { ...rest, due, showFrom: due, subtasks: cloneSubs(t.subtasks, true), created: Date.now() });
+    // A reminder moves with it, keeping its time of day.
+    const remindAt = t.remindAt && due ? due + t.remindAt.slice(10) : null;
+    if (due) await save('task', { ...rest, due, showFrom: due, remindAt, subtasks: cloneSubs(t.subtasks, true), created: Date.now() });
   }
 }
 
