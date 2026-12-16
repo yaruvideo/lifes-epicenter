@@ -7,6 +7,7 @@ import { goalsFor, logMed, medLogId, totals } from '../health.js';
 import { TYPES, nextUp, progressText } from '../media.js';
 import useTaskActions from './useTaskActions.jsx';
 import OrderEditor from './OrderEditor.jsx';
+import { eventsOn, eventsBetween } from '../repeat.js';
 
 // The hub: a column of small "keep an eye on it" cards on the right of every page (wide windows only).
 // Which cards show, and their order, is saved per person in prefs-<me>.hub as [{id, hidden}].
@@ -123,7 +124,7 @@ function Schedule({ me }) {
   const events = useItems('event');
   const day = todayStr();
   const now = pad(new Date().getHours()) + ':' + pad(new Date().getMinutes());
-  const list = events.filter((e) => e.date === day && (e.who === me || e.who === 'both' || !e.who)).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  const list = eventsOn(events, day).filter((e) => (e.who === me || e.who === 'both' || !e.who)).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
   return (
     <Card title="Today's schedule" link="#/calendar" linkLabel="Calendar">
       {list.length ? list.map((e) => {
@@ -221,12 +222,12 @@ function Media() {
 function Upcoming({ me }) {
   const events = useItems('event');
   const t = new Date(); const from = dayStr(new Date(t.getTime() + 864e5)); const to = dayStr(new Date(t.getTime() + 7 * 864e5));
-  const list = events.filter((e) => e.date >= from && e.date <= to && (e.who === me || e.who === 'both' || !e.who))
+  const list = eventsBetween(events, from, to).filter((e) => (e.who === me || e.who === 'both' || !e.who))
     .sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || '')).slice(0, 8);
   return (
     <Card title="Coming up" link="#/calendar" linkLabel="Calendar">
       {list.length ? list.map((e) => (
-        <div key={e.id} className="hubrow">
+        <div key={e.id + e.date} className="hubrow">
           <span className="hubtime">{shortDay(e.date).split(',')[0]}<span style={{ display: 'block' }}>{e.time || 'All day'}</span></span>
           <span className="hubtitle">{e.title}</span>
         </div>

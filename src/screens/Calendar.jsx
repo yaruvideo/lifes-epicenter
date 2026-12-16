@@ -3,6 +3,8 @@ import { remove, save } from '../db.js';
 import { useItems, other, ownerLabel, todayStr, timeRange } from '../store.js';
 import { PEOPLE } from '../config.js';
 import useTaskActions from './useTaskActions.jsx';
+import RepeatPicker from './RepeatPicker.jsx';
+import { eventsOn, repeatLabel } from '../repeat.js';
 
 const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const colorOf = (who) => (who === 'both' ? 'var(--hi)' : PEOPLE[who]?.color || 'var(--accent)');
@@ -29,7 +31,8 @@ export default function Calendar({ me }) {
   const show = (w) => who === 'all' || w === who || w === 'both';
   const [ed, setEd] = useState(null);
   const selected = sel && ed && ed.id === sel ? ed : null;
-  const pick = (e) => { setDraft(null); setSel(e.id); setEd(e); };
+  const [occ, setOcc] = useState(null); // which day of a repeating event was clicked
+  const pick = (e) => { setDraft(null); setSel(e.id); setOcc(e.series ? e.date : null); const { series, ...rest } = e; setEd(e.series ? { ...rest, date: series } : rest); };
 
   const openNew = (date) => { setSel(null); setDraft({ title: '', date, time: '', endTime: '', who: me, notes: '' }); };
   const saveDraft = (e) => {
@@ -43,7 +46,7 @@ export default function Calendar({ me }) {
     <form style={{ display: 'flex', flexDirection: 'column', gap: 10 }} onSubmit={onSubmit}>
       <label className="lbl">Title<input className="field" autoFocus={!!onSubmit} value={val.title} onChange={(e) => set({ title: e.target.value })} /></label>
       <div className="row">
-        <label className="lbl" style={{ flex: 1 }}>Date<input type="date" className="field" value={val.date} onChange={(e) => set({ date: e.target.value })} /></label>
+        <label className="lbl" style={{ flex: 1 }}>{val.repeat ? 'Starts' : 'Date'}<input type="date" className="field" value={val.date} onChange={(e) => set({ date: e.target.value })} /></label>
       </div>
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <label className="lbl" style={{ flex: 1 }}>Start time<input type="time" className="field" value={val.time || ''} onChange={(e) => set({ time: e.target.value })} /></label>
@@ -56,6 +59,7 @@ export default function Calendar({ me }) {
           <option value={me}>Me</option><option value={other(me)}>{PEOPLE[other(me)].name}</option><option value="both">Together</option>
         </select>
       </label>
+      <RepeatPicker value={val.repeat} anchor={val.date} label="Repeats" onChange={(r) => set({ repeat: r })} />
       <label className="lbl">Notes<textarea className="field" value={val.notes || ''} onChange={(e) => set({ notes: e.target.value })} /></label>
       {submitLabel && <button className="btn" type="submit">{submitLabel}</button>}
     </form>
@@ -90,7 +94,7 @@ export default function Calendar({ me }) {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(108px, 1fr))', gap: 8, minWidth: 780 }}>
             {days.map((d) => {
               const ds = iso(d);
-              const evs = events.filter((e) => e.date === ds && show(e.who)).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+              const evs = eventsOn(events, ds).filter((e) => show(e.who)).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
               const due = tasks.filter((t) => !t.done && t.due === ds && show(t.owner));
               return (
                 <section key={ds} aria-label={d.toDateString()} style={{ minHeight: 440, padding: 8, borderRadius: 'calc(var(--r) + 4px)', display: 'flex', flexDirection: 'column', gap: 6, background: ds === today ? 'color-mix(in srgb, var(--accent) 12%, var(--panel))' : 'var(--panel)', border: '1px solid ' + (ds === today ? 'var(--accent)' : 'var(--border)') }}>
@@ -99,9 +103,9 @@ export default function Calendar({ me }) {
                     <span className="display" style={{ fontSize: 18 }}>{d.getDate()}</span>
                   </button>
                   {evs.map((e) => (
-                    <button key={e.id} type="button" onClick={() => pick(e)} style={{ textAlign: 'left', padding: 8, borderRadius: 'var(--r)', border: 0, cursor: 'pointer', fontSize: 13, background: colorOf(e.who), color: 'var(--on-accent)', outline: sel === e.id ? '3px solid var(--text)' : 'none', outlineOffset: 2 }}>
+                    <button key={e.id} type="button" onClick={() => pick(e)} title={e.repeat ? '↻ ' + repeatLabel(e.repeat, e.series) : undefined} style={{ textAlign: 'left', padding: 8, borderRadius: 'var(--r)', border: 0, cursor: 'pointer', fontSize: 13, background: colorOf(e.who), color: 'var(--on-accent)', outline: sel === e.id ? '3px solid var(--text)' : 'none', outlineOffset: 2 }}>
                       {timeRange(e) && <span style={{ display: 'block', fontSize: 12, opacity: 0.85 }}>{timeRange(e)}</span>}
-                      <b>{e.title}</b>
+                      <b>{e.repeat && <span aria-label="Repeats">↻ </span>}{e.title}</b>
                     </button>
                   ))}
                   {due.map((t) => (
@@ -120,7 +124,11 @@ export default function Calendar({ me }) {
             <>
               <div className="sub">{ownerLabel(selected.who, me)}{selected.source === 'google' ? ' · from Google Calendar (' + (selected.calendar || 'Google') + '). Changes here stay in the app only.' : ''}</div>
               {form(selected, edit)}
-              <button type="button" className="btn ghost small" onClick={() => { if (confirm('Delete "' + selected.title + '"?')) { remove(selected.id); setSel(null); } }}>Delete event</button>
+              <div className="row" style={{ gap: 8 }}>
+                {selected.repeat && occ && <button type="button" className="btn ghost small" onClick={() => { edit({ skip: [...(selected.skip || []), occ] }); setSel(null); }}>Remove just {new Date(occ + 'T12:00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</button>}
+                <button type="button" className="btn ghost small" onClick={() => { if (confirm('Delete "' + selected.title + '"' + (selected.repeat ? ' and every time it repeats?' : '?'))) { remove(selected.id); setSel(null); } }}>{selected.repeat ? 'Delete every time' : 'Delete event'}</button>
+              </div>
+              {selected.repeat && <div className="sub" style={{ fontSize: 12 }}>Changes here apply to every time this event repeats.</div>}
             </>
           )}
           {!draft && !selected && <div className="sub">Pick an event to see or edit it, or click a day's date to add one. Tasks with a due date show up as dashed boxes.</div>}
