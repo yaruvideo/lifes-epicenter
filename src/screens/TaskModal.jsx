@@ -105,7 +105,7 @@ export default function TaskModal({ task, me, onClose, onCheck }) {
               <option value="">None</option>{PRIORITY_ORDER.map((p) => <option key={p}>{p}</option>)}
             </select>
           </label>
-          <RepeatPicker value={t.repeat} anchor={t.due} onChange={(r) => set({ repeat: r })} />
+          <RepeatPicker value={t.repeat} anchor={t.due} round={t.round || 1} onChange={(r) => set({ repeat: r })} />
           <div className="lbl">Waiting on
             <SearchPick label="Waiting on" value={t.waitingOn} onChange={(id) => set({ waitingOn: id })}
               options={others.map((o) => ({ id: o.id, label: o.title, hint: listName(o.list, lists) }))} placeholder="Nothing (type to search)" />

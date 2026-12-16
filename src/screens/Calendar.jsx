@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { remove, save } from '../db.js';
+import { newId, remove, save } from '../db.js';
 import { useItems, other, ownerLabel, todayStr, timeRange } from '../store.js';
 import { PEOPLE } from '../config.js';
 import useTaskActions from './useTaskActions.jsx';
 import RepeatPicker from './RepeatPicker.jsx';
-import { eventsOn, repeatLabel } from '../repeat.js';
+import { dayBefore, eventsOn, repeatLabel } from '../repeat.js';
 
+// Old one-word repeats as a rule object, so an end date can be added.
+const toObj = (r) => (typeof r === 'object' && r ? r : ({ daily: { unit: 'day', every: 1 }, weekdays: { unit: 'week', every: 1, days: [1, 2, 3, 4, 5] }, weekly: { unit: 'week', every: 1 }, monthly: { unit: 'month', every: 1 } })[r] || { unit: 'week', every: 1 });
 const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const colorOf = (who) => (who === 'both' ? 'var(--hi)' : PEOPLE[who]?.color || 'var(--accent)');
 
@@ -32,7 +34,8 @@ export default function Calendar({ me }) {
   const [ed, setEd] = useState(null);
   const selected = sel && ed && ed.id === sel ? ed : null;
   const [occ, setOcc] = useState(null); // which day of a repeating event was clicked
-  const pick = (e) => { setDraft(null); setSel(e.id); setOcc(e.series ? e.date : null); const { series, ...rest } = e; setEd(e.series ? { ...rest, date: series } : rest); };
+  const [scope, setScope] = useState('this'); // for a repeating event: 'this' day, 'following', or 'all'
+  const pick = (e) => { setDraft(null); setSel(e.id); setScope('this'); setOcc(e.series ? e.date : null); const { series, ...rest } = e; setEd(e.series ? { ...rest, date: series } : rest); };
 
   const openNew = (date) => { setSel(null); setDraft({ title: '', date, time: '', endTime: '', who: me, notes: '' }); };
   const saveDraft = (e) => {
@@ -40,7 +43,27 @@ export default function Calendar({ me }) {
     if (!draft.title.trim()) return;
     save('event', { ...draft, title: draft.title.trim() }).then((row) => pick(row));
   };
-  const edit = (changes) => { const next = { ...ed, ...changes }; setEd(next); save('event', next, next.id); };
+  const edit = (changes) => {
+    // A repeating event clicked on one of its days: split it first, the way Google Calendar asks "This event / This and following / All events".
+    const split = ed.repeat && occ && scope !== 'all' && !(scope === 'following' && occ === ed.date);
+    if (!split) { const next = { ...ed, ...changes }; setEd(next); save('event', next, next.id); return; }
+    const { id: _id, skip: _skip, ...base } = ed;
+    const id = newId();
+    let made;
+    if (scope === 'this') {
+      save('event', { ...ed, skip: [...(ed.skip || []), occ] }, ed.id);
+      made = { ...base, repeat: null, date: occ, fromSeries: ed.id, ...changes, id };
+    } else {
+      // This and following: the old series stops the day before, a new one starts on this day.
+      const rest = (ed.skip || []).filter((d) => d > occ);
+      const r = typeof ed.repeat === 'object' ? { ...ed.repeat, count: null } : ed.repeat;
+      save('event', { ...ed, repeat: { ...toObj(ed.repeat), until: dayBefore(occ), count: null } }, ed.id);
+      made = { ...base, repeat: r, skip: rest, date: occ, ...changes, id };
+    }
+    save('event', made, id);
+    setSel(id); setEd(made); setOcc(made.repeat ? occ : null); setScope('all');
+  };
+  const removeFrom = (from) => { save('event', { ...ed, repeat: { ...toObj(ed.repeat), until: dayBefore(from), count: null } }, ed.id); setSel(null); };
 
   const form = (val, set, onSubmit, submitLabel) => (
     <form style={{ display: 'flex', flexDirection: 'column', gap: 10 }} onSubmit={onSubmit}>
@@ -123,12 +146,25 @@ export default function Calendar({ me }) {
           {!draft && selected && (
             <>
               <div className="sub">{ownerLabel(selected.who, me)}{selected.source === 'google' ? ' · from Google Calendar (' + (selected.calendar || 'Google') + '). Changes here stay in the app only.' : ''}</div>
-              {form(selected, edit)}
+              {selected.repeat && occ && (
+                <div className="lbl">Change
+                  <div className="seg" role="group" aria-label="Which events to change">
+                    {[['this', 'This event'], ['following', 'This and following'], ['all', 'All events']].map(([k, l]) => <button key={k} type="button" aria-pressed={scope === k} onClick={() => setScope(k)}>{l}</button>)}
+                  </div>
+                </div>
+              )}
+              {form(selected.repeat && occ && scope !== 'all' ? { ...selected, date: occ, repeat: scope === 'this' ? null : selected.repeat } : selected, edit)}
               <div className="row" style={{ gap: 8 }}>
-                {selected.repeat && occ && <button type="button" className="btn ghost small" onClick={() => { edit({ skip: [...(selected.skip || []), occ] }); setSel(null); }}>Remove just {new Date(occ + 'T12:00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</button>}
-                <button type="button" className="btn ghost small" onClick={() => { if (confirm('Delete "' + selected.title + '"' + (selected.repeat ? ' and every time it repeats?' : '?'))) { remove(selected.id); setSel(null); } }}>{selected.repeat ? 'Delete every time' : 'Delete event'}</button>
+                {selected.repeat && occ ? (
+                  <>
+                    <button type="button" className="btn ghost small" onClick={() => { save('event', { ...selected, skip: [...(selected.skip || []), occ] }, selected.id); setSel(null); }}>Delete this event</button>
+                    {occ > selected.date && <button type="button" className="btn ghost small" onClick={() => { if (confirm('Delete "' + selected.title + '" from ' + occ + ' on?')) removeFrom(occ); }}>Delete this and following</button>}
+                    <button type="button" className="btn ghost small" onClick={() => { if (confirm('Delete "' + selected.title + '" every time it repeats?')) { remove(selected.id); setSel(null); } }}>Delete all events</button>
+                  </>
+                ) : (
+                  <button type="button" className="btn ghost small" onClick={() => { if (confirm('Delete "' + selected.title + '"' + (selected.repeat ? ' and every time it repeats?' : '?'))) { remove(selected.id); setSel(null); } }}>{selected.repeat ? 'Delete all events' : 'Delete event'}</button>
+                )}
               </div>
-              {selected.repeat && <div className="sub" style={{ fontSize: 12 }}>Changes here apply to every time this event repeats.</div>}
             </>
           )}
           {!draft && !selected && <div className="sub">Pick an event to see or edit it, or click a day's date to add one. Tasks with a due date show up as dashed boxes.</div>}
