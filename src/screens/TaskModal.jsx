@@ -2,7 +2,7 @@ import RepeatPicker from './RepeatPicker.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { newId, patch, remove, save } from '../db.js';
 import { useItems, todayStr } from '../store.js';
-import { PRIORITY_ORDER, listName, useLists, weekEnd, updateSub, syncStep } from '../tasks.js';
+import { PRIORITY_ORDER, listName, useLists, weekEnd, updateSub, syncStep, skipTask } from '../tasks.js';
 import { columnFor, columnsOf, useGdProjects } from '../gamedev.js';
 import { LIST_FOR, projectOf, useProjects } from '../projectlinks.js';
 import SubtaskItem from './SubtaskItem.jsx';
@@ -132,7 +132,14 @@ export default function TaskModal({ task, me, onClose, onCheck }) {
         </form>
         {t.outcome && <div className="note"><b>Outcome:</b> {t.outcome}</div>}
         <div className="row between">
-          <button type="button" className="btn ghost small" onClick={() => { if (confirm('Delete "' + t.title + '"?')) { remove(t.id); syncStep(t, { due: null, taskId: null }); onClose(); } }}>Delete task</button>
+          {t.repeat && !t.done ? (
+            <span className="row" style={{ gap: 8 }}>
+              <button type="button" className="btn ghost small" title="The next one is still scheduled" onClick={() => { skipTask(t); onClose(); }}>Delete just this one</button>
+              <button type="button" className="btn ghost small" onClick={() => { if (confirm('Delete "' + t.title + '" and stop it repeating?')) { remove(t.id); syncStep(t, { due: null, taskId: null }); onClose(); } }}>Delete this and all future ones</button>
+            </span>
+          ) : (
+            <button type="button" className="btn ghost small" onClick={() => { if (confirm('Delete "' + t.title + '"?')) { remove(t.id); syncStep(t, { due: null, taskId: null }); onClose(); } }}>Delete task</button>
+          )}
           <div className="row">
             <button type="button" className="btn ghost" onClick={onClose}>Close</button>
             <button type="button" className="btn" onClick={() => onCheck(t)}>{t.done ? 'Mark not done' : '✓ Complete task'}</button>
