@@ -1,5 +1,5 @@
 import { nextDue } from './repeat.js';
-import { db, newId, patch, save } from './db.js';
+import { db, newId, patch, remove, save } from './db.js';
 import { todayStr, useItems } from './store.js';
 
 export const LISTS = [['inbox', 'Inbox'], ['health', 'Health'], ['client', 'Client Work'], ['video', 'Video Projects'], ['gamedev', 'Game Dev'], ['home', 'Home']];
@@ -44,10 +44,8 @@ export async function updateStepItem(parentId, itemId, changes) {
 // A task made from a project step (stepRef) passes its changes back to that step.
 export const syncStep = (t, changes) => t.stepRef && updateStepItem(t.stepRef.id, t.stepRef.item, changes);
 
-export async function completeTask(t, me, outcome = '') {
-  await patch(t.id, { done: true, doneAt: Date.now(), doneBy: me, outcome: outcome.trim() });
-  await syncStep(t, { done: true });
-  await save('journal', { type: 'task', text: outcome.trim(), title: t.title, list: t.list, taskId: t.id, by: me, at: Date.now() });
+// Makes the next round of a repeating task (none once the repeat has ended).
+async function nextRound(t) {
   if (t.repeat) {
     const { id, done, doneAt, doneBy, outcome: _o, stepRef: _s, ...rest } = t;
     // "After N times": `round` is which time this one was (1 for the first).
@@ -60,6 +58,20 @@ export async function completeTask(t, me, outcome = '') {
     const remindAt = t.remindAt && due ? due + t.remindAt.slice(10) : null;
     if (due) await save('task', { ...rest, round: round + 1, due, showFrom: due, remindAt, subtasks: cloneSubs(t.subtasks, true), created: Date.now() });
   }
+}
+
+// Deletes one round of a repeating task but keeps the series going: the next round is scheduled as if this one were done.
+export async function skipTask(t) {
+  await remove(t.id);
+  await syncStep(t, { due: null, taskId: null });
+  if (!t.done) await nextRound(t);
+}
+
+export async function completeTask(t, me, outcome = '') {
+  await patch(t.id, { done: true, doneAt: Date.now(), doneBy: me, outcome: outcome.trim() });
+  await syncStep(t, { done: true });
+  await save('journal', { type: 'task', text: outcome.trim(), title: t.title, list: t.list, taskId: t.id, by: me, at: Date.now() });
+  await nextRound(t);
 }
 
 export async function undoTask(t) {
