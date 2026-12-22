@@ -6,20 +6,22 @@ import { enablePush, pushEnabled } from '../push.js';
 import { refreshApp } from '../refresh.js';
 import ProjectTemplates from './ProjectTemplates.jsx';
 import IdeaSettings from './IdeaSettings.jsx';
-import { createHousehold, currentUser, getClient, householdId, joinHousehold, keys, onStatus, saveKeys, start, syncNow } from '../sync.js';
+import { createHousehold, currentUser, getClient, householdId, joinHousehold, keys, onStatus, recovery, saveKeys, sendPasswordReset, setNewPassword, start, syncNow } from '../sync.js';
 
 export default function Settings() {
   const [me, setMe] = useMe();
   const [status, setStatus] = useState(null);
   const [user, setUser] = useState(null);
   const [k, setK] = useState(keys());
-  const [form, setForm] = useState({ url: k.url, key: k.key, email: '', password: '', code: '' });
-  const [msg, setMsg] = useState('');
+  const [form, setForm] = useState({ url: k.url, key: k.key, email: '', password: '', code: '', pw1: '', pw2: '' });
+  const [msg, setMsg] = useState(recovery.error ? '⚠ ' + recovery.error : '');
+  const [resetting, setResetting] = useState(recovery.active);
   const [installEvt, setInstallEvt] = useState(null);
 
   const refresh = () => currentUser().then(setUser).catch(() => setUser(null));
   useEffect(() => onStatus(setStatus), []);
   useEffect(() => { refresh(); }, [k.url]);
+  useEffect(() => { recovery.ready?.then(() => { setResetting(recovery.active); if (recovery.error) setMsg('⚠ ' + recovery.error); refresh(); }); }, []);
   useEffect(() => {
     const h = (e) => { e.preventDefault(); setInstallEvt(e); };
     window.addEventListener('beforeinstallprompt', h);
@@ -87,7 +89,21 @@ export default function Settings() {
             <div className="row" style={{ alignSelf: 'end' }}>
               <button className="btn" type="submit">Sign in</button>
               <button className="btn ghost" type="button" onClick={() => auth('up')}>Create account</button>
+              <button className="btn ghost small" type="button" onClick={() => run(() => sendPasswordReset(form.email), 'Check your email for a "Reset your password" link and open it on this device. It can take a minute, and may land in Spam or Updates.')}>Forgot password?</button>
             </div>
+          </form>
+        )}
+        {user && resetting && (
+          <form className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }} onSubmit={(e) => {
+            e.preventDefault();
+            if (form.pw1.length < 6) return setMsg('⚠ Use at least 6 characters.');
+            if (form.pw1 !== form.pw2) return setMsg('⚠ The two passwords don\'t match.');
+            run(async () => { await setNewPassword(form.pw1); setResetting(false); setForm({ ...form, pw1: '', pw2: '' }); }, 'New password saved. You\'re signed in, and your data is all still here.');
+          }}>
+            <div style={{ gridColumn: '1 / -1' }}><b>Choose a new password</b><div className="sub">You're signed in from the reset link. Pick a new password to use next time.</div></div>
+            <label className="lbl">New password<input className="field" type="password" autoComplete="new-password" {...f('pw1')} /></label>
+            <label className="lbl">Type it again<input className="field" type="password" autoComplete="new-password" {...f('pw2')} /></label>
+            <div className="row" style={{ alignSelf: 'end' }}><button className="btn" type="submit">Save new password</button></div>
           </form>
         )}
         {user && (
@@ -96,6 +112,7 @@ export default function Settings() {
               <span>Signed in as <b>{user.email}</b></span>
               <span className="row">
                 <button type="button" className="btn small" onClick={() => syncNow()}>Sync now</button>
+                {!resetting && <button type="button" className="btn ghost small" onClick={() => setResetting(true)}>Change password</button>}
                 <button type="button" className="btn ghost small" onClick={() => run(() => getClient().auth.signOut(), 'Signed out. Your data stays on this device.')}>Sign out</button>
               </span>
             </div>

@@ -25,6 +25,42 @@ export function getClient() {
   return client;
 }
 
+// Password reset. The email link comes back to this page with the sign-in details
+// after the '#'. They're read before the app starts (so the page router never sees
+// them), then Settings asks for a new password.
+export const recovery = { active: false, error: '' };
+
+export function readRecoveryLink() {
+  const h = location.hash.replace(/^#/, '');
+  if (!/(^|&)(access_token|error_code)=/.test(h)) return;
+  const p = new URLSearchParams(h);
+  history.replaceState(null, '', location.pathname + location.search + '#/settings');
+  if (p.get('error_code')) {
+    recovery.error = p.get('error_code') === 'otp_expired'
+      ? 'That reset link has expired or was already used. Ask for a new one below.'
+      : 'That link didn\'t work (' + (p.get('error_description') || p.get('error_code')) + '). Ask for a new one below.';
+    return;
+  }
+  const c = getClient();
+  if (!c) return;
+  recovery.active = p.get('type') === 'recovery';
+  recovery.ready = c.auth.setSession({ access_token: p.get('access_token'), refresh_token: p.get('refresh_token') })
+    .then(({ error }) => { if (error) { recovery.active = false; recovery.error = 'That reset link didn\'t work (' + error.message + '). Ask for a new one below.'; } else start(); });
+}
+
+export async function sendPasswordReset(email) {
+  const c = getClient();
+  if (!email.trim()) throw new Error('Type your email first, then press "Forgot password?".');
+  const { error } = await c.auth.resetPasswordForEmail(email.trim(), { redirectTo: location.origin + location.pathname });
+  if (error) throw error;
+}
+
+export async function setNewPassword(password) {
+  const { error } = await getClient().auth.updateUser({ password });
+  if (error) throw error;
+  recovery.active = false;
+}
+
 export function saveKeys(url, key) {
   device.set('sb-url', url.trim());
   device.set('sb-key', key.trim());

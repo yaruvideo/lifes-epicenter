@@ -1,6 +1,9 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import './styles.css';
+import { readRecoveryLink } from './sync.js';
+
+readRecoveryLink();
 
 createRoot(document.getElementById('root')).render(<App />);
 
