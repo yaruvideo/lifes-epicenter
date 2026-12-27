@@ -196,3 +196,4 @@ textarea.field { padding: 10px 12px; min-height: 80px; resize: vertical; line-he
 .fclock { font-family: 'Space Grotesk', Inter, sans-serif; font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .fctl { display: flex; flex-wrap: wrap; gap: 6px; }
 .fctl .btn { flex: 1 1 auto; }
+.fbad { color: #FF8A8A; }

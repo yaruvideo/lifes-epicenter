@@ -58,3 +58,24 @@ export function describe(plan) {
 
 export const fmtMin = (m) => (m >= 60 ? Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '') : m + 'm');
 export const fmtClock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+// Reads a typed time: "3:30 pm", "3pm", "3:30p", "330 PM", "15:30", "1530", "0900" (military).
+// Without AM/PM, an hour of 13–23 (or a leading zero, like 0930) is 24-hour time; a plain 1–12
+// means whichever of AM/PM comes next. Returns the end as a Date after `now`, or null if it can't tell.
+export function parseUntil(text, now = new Date()) {
+  const t = String(text || '').trim().toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ');
+  const m = t.match(/^(\d{1,2})(?::?(\d{2}))?\s*(am?|pm?)?$/) || t.match(/^(\d)(\d{2})\s*(am?|pm?)?$/);
+  if (!m) return null;
+  let h = Number(m[1]); const min = m[2] ? Number(m[2]) : 0; const ap = m[3] ? m[3][0] : '';
+  if (min > 59) return null;
+  const at = (hh) => { const d = new Date(now); d.setHours(hh, min, 0, 0); if (d <= now) d.setDate(d.getDate() + 1); return d; };
+  if (ap) {
+    if (h < 1 || h > 12) return null;
+    return at((h % 12) + (ap === 'p' ? 12 : 0));
+  }
+  if (h > 23) return null;
+  if (h === 0 || h >= 13 || m[1].length === 2 && m[1][0] === '0') return at(h);
+  // 1–12 with no AM/PM: the sooner of the two.
+  const a = at(h % 12), p = at((h % 12) + 12);
+  return a < p ? a : p;
+}

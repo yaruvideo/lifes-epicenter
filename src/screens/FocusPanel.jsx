@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { device, save } from '../db.js';
 import {
-  STYLES, NAMES, planFor, describe, fmtMin, fmtClock, useFocus,
+  STYLES, NAMES, planFor, parseUntil, describe, fmtMin, fmtClock, useFocus,
   startFocus, pauseFocus, resumeFocus, addFive, skipSegment, stopFocus, clearFocus
 } from '../focus.js';
 
@@ -9,7 +9,6 @@ import {
 // (showing the time left while it runs); open, you say how long you have (or until when) and it works out
 // the sessions and breaks for you.
 const QUICK = [30, 45, 60, 90, 120, 180];
-const pad = (n) => String(n).padStart(2, '0');
 const clockOf = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 function Strip({ plan, idx = -1, frac = 0 }) {
@@ -28,17 +27,13 @@ function Setup() {
   const [mode, setMode] = useState(() => device.get('focus-mode', 'for'));
   const [mins, setMins] = useState(() => device.get('focus-mins', 60));
   // Default "until": an hour from now, rounded up to the next half hour.
-  const [until, setUntil] = useState(() => { const d = new Date(Math.ceil((Date.now() + 3600000) / 1800000) * 1800000); return pad(d.getHours()) + ':' + pad(d.getMinutes()); });
+  const [until, setUntil] = useState(() => clockOf(Math.ceil((Date.now() + 3600000) / 1800000) * 1800000));
   const [style, setStyle] = useState(() => device.get('focus-style', 'classic'));
   const [shift, setShift] = useState(0);
 
   let total = mins;
-  if (mode === 'until' && until) {
-    const [h, m] = until.split(':').map(Number);
-    const end = new Date(); end.setHours(h, m, 0, 0);
-    if (end < Date.now()) end.setDate(end.getDate() + 1);
-    total = Math.floor((end - Date.now()) / 60000);
-  }
+  const end = mode === 'until' ? parseUntil(until) : null;
+  if (mode === 'until') total = end ? Math.round((end - Date.now()) / 60000) : 0;
   const plan = planFor(total, style, shift);
   const works = plan.filter((b) => b.type === 'work').length;
   const pick = (fn) => (v) => { fn(v); setShift(0); };
@@ -66,7 +61,11 @@ function Setup() {
         </>
       ) : (
         <label className="lbl">Stop working at
-          <input className="field" type="time" value={until} onChange={(e) => pick(setUntil)(e.target.value)} />
+          <input className="field" type="text" inputMode="text" value={until} onChange={(e) => pick(setUntil)(e.target.value)}
+            placeholder="3:30 PM or 15:30" aria-describedby="focus-until-hint" autoComplete="off" />
+          <span id="focus-until-hint" className={'ftext' + (until.trim() && !end ? ' fbad' : '')}>
+            {!until.trim() ? 'Type a time like 3:30 PM, 3pm or 1530.' : end ? 'Stopping at ' + clockOf(end) + (end.getDate() !== new Date().getDate() ? ' tomorrow' : '') + '.' : "Can't read that time. Try 3:30 PM or 15:30."}
+          </span>
         </label>
       )}
       <div className="lbl">Rhythm
@@ -77,7 +76,7 @@ function Setup() {
       {plan.length ? (
         <div className="fplan" aria-live="polite">
           <Strip plan={plan} />
-          <div className="ftext">{describe(plan)} <span className="sub">Done at {clockOf(Date.now() + total * 60000)}.</span></div>
+          <div className="ftext">{describe(plan)} <span className="sub">Done at {clockOf(end || Date.now() + total * 60000)}.</span></div>
           {total > 25 && (
             <div className="row" style={{ gap: 6 }}>
               <button type="button" className="btn ghost tiny" disabled={works <= 1} onClick={() => setShift(shift - 1)}>Fewer, longer</button>
@@ -86,7 +85,7 @@ function Setup() {
           )}
           <button type="button" className="btn small" onClick={start}>Start focusing</button>
         </div>
-      ) : <div className="sub">Pick how much time you have.</div>}
+      ) : mode === 'for' ? <div className="sub">Pick how much time you have.</div> : null}
     </div>
   );
 }
