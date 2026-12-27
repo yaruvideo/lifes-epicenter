@@ -19,6 +19,7 @@ import Video from './screens/Video.jsx';
 import Client from './screens/Client.jsx';
 import Hub from './screens/Hub.jsx';
 import { startReminders } from './reminders.js';
+import { startFocusTicker } from './focus.js';
 import { device } from './db.js';
 import { refreshApp } from './refresh.js';
 
@@ -46,6 +47,7 @@ export default function App() {
     return () => window.removeEventListener('hashchange', h);
   }, []);
   useEffect(() => onStatus(setSync), []);
+  useEffect(() => startFocusTicker(), []);
   useEffect(() => { start(); return startReminders(() => device.get('me', 'yaru')); }, []);
 
   const look = looks.find((l) => l.id === 'look-' + me) || { ...DEFAULT_LOOK, theme: me === 'hannah' ? 'classic' : 'eva01' };

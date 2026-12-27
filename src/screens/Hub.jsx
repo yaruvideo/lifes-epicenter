@@ -8,10 +8,13 @@ import { TYPES, nextUp, progressText } from '../media.js';
 import useTaskActions from './useTaskActions.jsx';
 import OrderEditor from './OrderEditor.jsx';
 import { eventsOn, eventsBetween } from '../repeat.js';
+import FocusPanel from './FocusPanel.jsx';
+import { useFocus, fmtClock } from '../focus.js';
 
 // The hub: a column of small "keep an eye on it" cards on the right of every page (wide windows only).
 // Which cards show, and their order, is saved per person in prefs-<me>.hub as [{id, hidden}].
 export const WIDGETS = [
+  ['focus', 'Focus timer'],
   ['week', "This week's tasks"],
   ['schedule', "Today's schedule"],
   ['macros', 'Macros today'],
@@ -26,8 +29,10 @@ const shortDay = (s) => { const [y, m, d] = s.split('-').map(Number); return new
 
 export function hubOrder(prefs) {
   const saved = (prefs.hub || []).filter((w) => WIDGETS.some(([id]) => id === w.id));
-  const missing = WIDGETS.filter(([id]) => !saved.some((w) => w.id === id)).map(([id]) => ({ id, hidden: false }));
-  return [...saved, ...missing].map((w) => ({ ...w, name: WIDGETS.find(([id]) => id === w.id)[1] }));
+  const out = [...saved];
+  // A card added in a later update slots in at its default spot (e.g. Focus timer at the top), not the bottom.
+  WIDGETS.forEach(([id], i) => { if (!out.some((w) => w.id === id)) out.splice(Math.min(i, out.length), 0, { id, hidden: false }); });
+  return out.map((w) => ({ ...w, name: WIDGETS.find(([id]) => id === w.id)[1] }));
 }
 
 function Card({ title, link, linkLabel, children }) {
@@ -236,15 +241,18 @@ function Upcoming({ me }) {
   );
 }
 
-const RENDER = { week: Week, schedule: Schedule, macros: Macros, meds: Meds, media: Media, upcoming: Upcoming };
+const RENDER = { focus: FocusPanel, week: Week, schedule: Schedule, macros: Macros, meds: Meds, media: Media, upcoming: Upcoming };
 
 export default function Hub({ me, asPage = false }) {
   const prefs = useItems('prefs').find((p) => p.id === 'prefs-' + me) || {};
   const [editing, setEditing] = useState(false);
   const order = hubOrder(prefs);
   const setPrefs = (changes) => save('prefs', { ...prefs, ...changes }, 'prefs-' + me);
+  const focus = useFocus();
   if (prefs.hubOpen === false && !asPage) {
-    return <aside className="hub closed" aria-label="Hub"><button type="button" className="hubopen" onClick={() => setPrefs({ hubOpen: true })} aria-label="Show the hub">‹ Hub</button></aside>;
+    // With the hub tucked away, a running focus timer still shows its time on the tab.
+    const ft = focus && !focus.finished ? (focus.pausedLeft != null ? '⏸ ' + fmtClock(focus.pausedLeft) : fmtClock(focus.segEnd - Date.now())) : '';
+    return <aside className="hub closed" aria-label="Hub"><button type="button" className="hubopen" onClick={() => setPrefs({ hubOpen: true })} aria-label="Show the hub">‹ Hub{ft && <span className="ftime" style={{ display: 'block' }}>⏱ {ft}</span>}</button></aside>;
   }
   const shown = order.filter((w) => !w.hidden);
   return (

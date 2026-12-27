@@ -5,7 +5,7 @@ import { flatSubs } from './tasks.js';
 
 // Checks every 30 seconds while the app is open (or minimized) and shows a
 // Windows/Android notification for meds and task reminders that are due.
-async function notify(title, body, tag) {
+export async function notify(title, body, tag) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const opts = { body, tag, icon: 'icon-192.png', badge: 'icon-192.png' };
   try {
