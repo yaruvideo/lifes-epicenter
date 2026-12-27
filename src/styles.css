@@ -177,3 +177,32 @@ textarea.field { padding: 10px 12px; min-height: 80px; resize: vertical; line-he
 .daychip { width: 32px; height: 32px; flex: none; border-radius: 50%; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-weight: 700; cursor: pointer; }
 .daychip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .daychip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Focus timer: top card of the Hub. Focus = accent, short break = highlight green, long break = warm. */
+.focus .fhead { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0; background: none; border: 0; color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+.focus .fhead .caret { width: 12px; color: var(--muted); }
+.focus.running { box-shadow: inset 0 0 0 1px var(--accent); }
+.focus.running.short, .focus.running.long { box-shadow: inset 0 0 0 1px var(--hi); }
+.ftime { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 14px; color: var(--accent); }
+.focus.short .ftime, .focus.long .ftime { color: var(--hi); }
+.fbody { display: flex; flex-direction: column; gap: 10px; }
+.fseg2 { align-self: flex-start; }
+.fquick { display: flex; flex-wrap: wrap; gap: 6px; }
+.fchip { min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--inner); color: var(--text); cursor: pointer; font-size: 13px; }
+.fchip[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.fplan { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: var(--r); background: var(--inner); }
+.ftext { font-size: 13px; line-height: 1.45; }
+.fstrip { display: flex; gap: 2px; height: 12px; }
+.fseg { position: relative; min-width: 3px; border-radius: 3px; overflow: hidden; }
+.fseg.work { background: color-mix(in srgb, var(--accent) 70%, transparent); }
+.fseg.short { background: color-mix(in srgb, var(--hi) 60%, transparent); }
+.fseg.long { background: color-mix(in srgb, var(--warm) 70%, transparent); }
+.fseg.past { opacity: .3; }
+.fseg.cur { outline: 2px solid var(--text); outline-offset: 0; }
+.fprog { position: absolute; inset: 0 auto 0 0; background: rgba(255,255,255,.45); }
+.frun { text-align: center; padding: 12px 8px; border-radius: var(--r); background: var(--inner); }
+.frun .fname { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+.frun.short .fname, .frun.long .fname { color: var(--hi); }
+.fclock { font-family: 'Space Grotesk', Inter, sans-serif; font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.fctl { display: flex; flex-wrap: wrap; gap: 6px; }
+.fctl .btn { flex: 1 1 auto; }

@@ -21,6 +21,7 @@ import Hub from './screens/Hub.jsx';
 import Ideas, { IdeaCapture } from './screens/Ideas.jsx';
 import { startVault } from './ideas.js';
 import { startReminders } from './reminders.js';
+import { startFocusTicker } from './focus.js';
 import { device } from './db.js';
 import { refreshApp } from './refresh.js';
 
@@ -51,6 +52,7 @@ export default function App() {
     return () => window.removeEventListener('hashchange', h);
   }, []);
   useEffect(() => onStatus(setSync), []);
+  useEffect(() => startFocusTicker(), []);
   useEffect(() => startVault(), []);
   // Alt+I opens the Idea pop-up from anywhere in the app.
   useEffect(() => {
