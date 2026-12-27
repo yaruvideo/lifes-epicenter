@@ -1,7 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { device, save } from '../db.js';
-import { useItems } from '../store.js';
-import { isThisWeek } from '../tasks.js';
 import {
   STYLES, NAMES, planFor, describe, fmtMin, fmtClock, useFocus,
   startFocus, pauseFocus, resumeFocus, addFive, skipSegment, stopFocus, clearFocus
@@ -27,15 +25,12 @@ function Strip({ plan, idx = -1, frac = 0 }) {
 }
 
 function Setup() {
-  const tasks = useItems('task');
   const [mode, setMode] = useState(() => device.get('focus-mode', 'for'));
   const [mins, setMins] = useState(() => device.get('focus-mins', 60));
   // Default "until": an hour from now, rounded up to the next half hour.
   const [until, setUntil] = useState(() => { const d = new Date(Math.ceil((Date.now() + 3600000) / 1800000) * 1800000); return pad(d.getHours()) + ':' + pad(d.getMinutes()); });
   const [style, setStyle] = useState(() => device.get('focus-style', 'classic'));
   const [shift, setShift] = useState(0);
-  const [label, setLabel] = useState('');
-  const options = useMemo(() => tasks.filter((t) => !t.done && isThisWeek(t)).map((t) => t.title).filter(Boolean).slice(0, 40), [tasks]);
 
   let total = mins;
   if (mode === 'until' && until) {
@@ -50,8 +45,7 @@ function Setup() {
 
   const start = () => {
     device.set('focus-mode', mode); device.set('focus-mins', mins); device.set('focus-style', style);
-    const t = tasks.find((x) => x.title === label.trim() && !x.done);
-    startFocus(plan, { label: label.trim(), taskId: t?.id || null });
+    startFocus(plan);
     setShift(0);
   };
 
@@ -80,10 +74,6 @@ function Setup() {
           {Object.entries(STYLES).map(([id, s]) => <button key={id} type="button" className="fchip" aria-pressed={style === id} title={s.hint} onClick={() => pick(setStyle)(id)}>{s.label}</button>)}
         </div>
       </div>
-      <label className="lbl">Working on (optional)
-        <input className="field" list="focus-tasks" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Pick a task or type" />
-        <datalist id="focus-tasks">{options.map((o) => <option key={o} value={o} />)}</datalist>
-      </label>
       {plan.length ? (
         <div className="fplan" aria-live="polite">
           <Strip plan={plan} />
